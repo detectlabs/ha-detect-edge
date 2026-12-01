@@ -83,7 +83,7 @@ Until a company id is assigned, development builds use company id `0xFFFF` and a
 
 ### What the scanner actually delivers
 
-The integration subscribes with `bluetooth.async_register_callback` for the device address, `connectable: false`, and `BluetoothScanningMode.PASSIVE`. Passive mode still receives `ADV_NONCONN_IND`. It does not request scan responses and does not force the adapter out of a user-selected passive mode.
+The integration subscribes with `bluetooth.async_register_callback` for the device address plus the same manufacturer matcher (`manufacturer_id` and `manufacturer_data_start` `[222]`), `connectable: false`, and `BluetoothScanningMode.PASSIVE`. Address alone is not enough: the phone-app advertising set uses the same identity address, and those `ADV_IND` packets must not reach the parser. Passive mode still receives `ADV_NONCONN_IND`. It does not request scan responses and does not force the adapter out of a user-selected passive mode.
 
 Home Assistant suppresses callbacks when the advertisement payload is unchanged. Unencrypted repeats of one event are identical on purpose, so the stack delivers the first copy it hears. Encrypted repeats differ on every packet because the counter increments. The integration dedupes those on the detection sequence, not on the raw bytes.
 
@@ -174,7 +174,7 @@ Top-1 is the v1 firmware behavior: one class per inference. The dedupe key inclu
 | 5 | 1 | model_version | Increments on every deploy of that model. `0` means unset. |
 | 6 | 1 | class_id | Class inside the model. `0xFF` means "no detection". |
 | 7 | 1 | confidence | 0–100 percent. `0xFF` means unknown. 101–254 are rejected as unknown. |
-| 8 | 2 | sequence | Increments by 1 for each new inference. Stays constant across the burst and across later heartbeats of that same inference. |
+| 8 | 2 | sequence | Increments by 1 for each emitted detection: an `event`-class burst that passed cooldown, or a `state`-class transition. Background inferences do not increment it. Stays constant across that burst and across later heartbeats of the same detection. |
 | 10 | 2 | age_s | Seconds since the inference. Firmware saturates at `0xFFFF`. |
 | 12 | 1 | battery_pct | 0–100. `0xFF` means "no reading"; Home Assistant keeps the previous battery value. `0` is a real empty battery. |
 | 13 | 2 | fw_build | Monotonic firmware build number (e.g. `major*10000 + minor*100 + patch`). `0` means unknown and does not overwrite the device software version. |
