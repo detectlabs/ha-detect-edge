@@ -27,8 +27,8 @@ Distribution is HACS first. The repo goes public at launch. The layout and quali
 
 ## Target user experience
 
-1. The user trains a model in the Detect Edge app and deploys it to a Thingy:53. The phone writes the model, the class list, and (if encryption is on) the bind key over the BLE connection it already has.
-2. The device starts legacy advertising.
+1. The user trains a model in the Detect Edge app and deploys it to a Thingy:53. The phone writes the model (which already embeds the class labels in `model-blob-v1`), the Home Assistant deployment metadata (`model_id`, `model_version`, class roles), and (if encryption is on) the bind key over the BLE connection it already has.
+2. The device starts legacy Home Assistant advertising alongside its existing phone-app connectable advertising so the mobile app can still reconnect later for recording, redeploying, or OTA DFU.
 3. Home Assistant, with the Bluetooth integration enabled, raises the usual discovery prompt: a Detect Edge device was found. This works for the host adapter and for an ESPHome Bluetooth proxy.
 4. The user opens the prompt and confirms. If the advertisement has the encryption bit set, the flow asks for the 32-character hex bind key shown in the app, then confirms. Unencrypted devices skip that step. There is no YAML.
 5. The device page shows a detection event, the last detection, a counter, and battery. RSSI, firmware build, and model version are on the device page as diagnostic entities. Firmware build is also the device's software version.
@@ -40,7 +40,18 @@ Renaming the device in the Home Assistant UI is supported and is the v1 way to r
 
 Home Assistant owns the scanner. The integration does not open a socket, does not use BlueZ directly, and does not start its own scan. It matches advertisements through the `bluetooth` integration, which already merges the host adapter with ESPHome Bluetooth proxies.
 
-v1 devices send non-connectable, non-scannable legacy advertisements (`ADV_NONCONN_IND`) on the LE 1M PHY, primary channels 37/38/39. The radio transmits and sleeps. It does not open a receive window, which is the lower-power advertising shape and the one a passive scanner can hear.
+v1 devices send non-connectable, non-scannable legacy advertisements (`ADV_NONCONN_IND`) on the LE 1M PHY, primary channels 37/38/39 for Home Assistant traffic. The radio transmits and sleeps. It does not open a receive window, which is the lower-power advertising shape and the one a passive scanner can hear.
+
+### Coexistence with the Detect Edge mobile app
+
+Today's Thingy:53 firmware advertises connectable `ADV_IND` packets named `Thingy53` with Nordic manufacturer data (`0x0059` + `0xD0` + MAC) so the Detect Edge iOS and Android apps can connect at any time for recording, model deployment, encryption changes, and OTA DFU. Switching the device to `ADV_NONCONN_IND`-only on model deploy would lock the mobile app out.
+
+In v1, firmware runs **two concurrent legacy advertising sets** on the nRF5340 (`CONFIG_BT_EXT_ADV_MAX_ADV_SET=2`):
+
+- **Phone-app set (`ADV_IND`, slow idle interval):** preserves the existing `Thingy53` name and `0x0059` manufacturer payload so the current mobile app discovers and connects without breaking backwards compatibility. Home Assistant ignores this set because neither the company id nor the `0xDE` magic matches.
+- **Home Assistant set (`ADV_NONCONN_IND`):** carries the Detect Edge detection bursts, 60 s heartbeats, and label chunks described in this spec.
+
+If ultra-low-power deployments later need the connectable set off by default, a button-triggered connectable window (see D17) can replace the continuous slow connectable set without changing the Home Assistant wire format.
 
 Every field the integration needs is in that advertisement. A scan response is not used: passive scanning never requests one, and this PDU type has nowhere to put one. The standard flags element is included, because BlueZ drops flag-less advertisements during passive scan (the same constraint BTHome documents):
 
@@ -81,6 +92,8 @@ Two proxies (or a proxy and the host dongle) can both hear one burst. The same s
 ### Interval, power, and reliability
 
 Thingy:53 battery is a rechargeable Li-Po: 1350 mAh on hardware v1.0.0 and earlier, 1500 mAh on v1.1.0 and later. The nRF5340 radio draws about 3.4 mA while transmitting at 0 dBm (Nordic's published figure). A few seconds of advertising is small next to on-device inference. The interval below is aimed at the duty-cycled case: sleep, wake on a sensor threshold, run the model, advertise the result, sleep again.
+
+Note on current firmware scope: `detect-firmware-thingy53` (`0.0.23`) currently stops accelerometer sampling on BLE disconnect and drops the ADXL362 to 12.5 Hz idle. Supporting Home Assistant unattended operation therefore requires adding **autonomous disconnected inference** (plus ADXL362 motion/activity wake-up for multi-week battery life) in firmware alongside the advertisement encoder.
 
 | Parameter | v1 value |
 | --- | --- |
@@ -142,6 +155,12 @@ Detection and heartbeat share one 13-byte body so the parser and the firmware ha
 
 A heartbeat before any detection uses `class_id = 0xFF`, `sequence = 0`, `confidence = 0xFF`, `age_s = 0`. That refreshes battery and firmware and does not fire an event.
 
+Class roles govern when firmware emits a `0x01` burst (Detect Edge models already assign each class a role of `background`, `event`, or `state`):
+
+- **`background`** (e.g. `idle`, `other`, `quiet`): suppressed on-device; never increments `sequence` or triggers a `0x01` burst.
+- **`event`** (e.g. `impact`, `knock`): triggers a `0x01` burst when confidence is at least the threshold, subject to a short on-device cooldown so one physical event does not fire multiple consecutive bursts.
+- **`state`** (e.g. `open`, `closed`, `running`): triggers a `0x01` burst on **state transition** (entering a different debounced state at or above threshold), rather than repeating on every 1-second window while the state persists.
+
 Top-1 is the v1 firmware behavior: one class per inference. The dedupe key includes `class_id`, so a later firmware can emit a second class for the same sequence (a second packet in the burst) without a version bump. Only the primary class is repeated on the heartbeat, so extra classes are best-effort.
 
 ### Cleartext payload (15 bytes)
@@ -158,7 +177,7 @@ Top-1 is the v1 firmware behavior: one class per inference. The dedupe key inclu
 | 8 | 2 | sequence | Increments by 1 for each new inference. Stays constant across the burst and across later heartbeats of that same inference. |
 | 10 | 2 | age_s | Seconds since the inference. Firmware saturates at `0xFFFF`. |
 | 12 | 1 | battery_pct | 0–100. `0xFF` means "no reading"; Home Assistant keeps the previous battery value. `0` is a real empty battery. |
-| 14 | 2 | fw_build | Monotonic firmware build number. `0` means unknown and does not overwrite the device software version. |
+| 13 | 2 | fw_build | Monotonic firmware build number (e.g. `major*10000 + minor*100 + patch`). `0` means unknown and does not overwrite the device software version. |
 
 Device identity is the Bluetooth address, not a field in the packet. There is no spare room in the encrypted form for a serial number. Home Assistant's device id is that address.
 
@@ -190,15 +209,15 @@ Detection, model `7` version `3`, class `1`, confidence `92`, sequence `300`, ag
 02 01 06
 12 FF FF FF
 DE 22 01 07 00 03 01 5C 2C 01 00 00 50 04 01
-08 09 44 45 2D 41 42 31 32
+08 09 44 45 2D 45 45 46 46
 ```
 
-The last element is the complete local name `DE-AB12` (the last two address bytes, hex). It fits only in the cleartext packet, which uses 22 bytes before the name and has 9 left. Encrypted packets are 30 bytes with flags and omit the name. Home Assistant falls back to `Detect Edge AB12` when no name has been heard. The name is cosmetic; the unique id is the full address.
+The last element is the complete local name `DE-EEFF` (the last two address bytes, hex). It fits only in the cleartext packet, which uses 22 bytes before the name and has 9 left. Encrypted packets are 30 bytes with flags and omit the name. Home Assistant falls back to `Detect Edge EEFF` when no name has been heard. The name is cosmetic; the unique id is the full address.
 
 As a single buffer the cleartext example is 31 bytes:
 
 ```
-02010612FFFFFFDE2201070003015C2C010000500401080944452D41423132
+02010612FFFFFFDE2201070003015C2C010000500401080944452D45454646
 ```
 
 Label chunk for class `1`, text `impact`:
@@ -282,7 +301,7 @@ The 90-second freshness window is an integration constant. It is longer than one
 
 Class ids are integers with no meaning by themselves. The string people see comes from a label table. v1 gets that table from the device, not from the Detect Edge cloud.
 
-The phone writes the table into firmware at deploy time, next to the model. The strings are small (recommended cap: 16 classes, 32 bytes each, about half a kilobyte). The device then broadcasts them as type `0x03` packets. Home Assistant stores the assembled table locally, keyed by `(model_id, model_version, class_id)`, so a restart does not wait for another rotation.
+`model-blob-v1` (`/lfs/model.bin`) already stores up to 16 UTF-8 class label strings of up to 32 bytes each (`MODEL_INFER_MAX_LABELS = 16`, `MODEL_INFER_MAX_LABEL_LEN = 32`), so firmware already has the label table on flash after a normal deploy without a separate string file. The additional metadata written at deploy time (as a small sidecar file in LittleFS or a future blob revision) is `model_id`, `model_version`, per-class roles (`background` / `event` / `state`), and optionally the bind key. The device broadcasts the label strings as type `0x03` packets. Home Assistant stores the assembled table locally, keyed by `(model_id, model_version, class_id)`, so a restart does not wait for another rotation.
 
 Resolution order for the name shown in Home Assistant:
 
@@ -292,7 +311,7 @@ Resolution order for the name shown in Home Assistant:
 
 The event type is a slug of that name: ASCII lowercase, every other character run collapsed to `_`, trimmed, at most 32 characters. `Glass break` becomes `glass_break`. Two classes that slug to the same string get `_<class_id>` appended to the second. An empty slug stays `class_<id>`.
 
-`model_id` and `model_version` come from Detect Edge at export. Recommended policy, so automations survive a retrain: a class keeps its id for the life of that model when the user renames it; deleting a class retires the id; a different model gets a new `model_id`; every deploy bumps `model_version`.
+`model_id` and `model_version` are not yet present in `detect-edge-api` or `model-blob-v1` (which currently identify models by UUID and `payload_crc32`). Adding them at export in `detect-edge-api` (see D5) keeps automations stable across retrains: a class keeps its id for the life of that model when the user renames it; deleting a class retires the id; a different model gets a new `model_id`; every deploy bumps `model_version`.
 
 When the live `(model_id, model_version)` changes, Home Assistant keeps the old table under the old key, switches the live map, and opens a repair: the model on this device changed, and automations that name an event type should be rechecked. Old event types stop being advertised on the entity. History is left as it was.
 
@@ -409,32 +428,33 @@ Optional config-flow step, OAuth or a pasted token, stored like any other HA cre
 
 ## Firmware requirements
 
-The Thingy:53 firmware can implement this without waiting on the integration. A packet that matches the vectors below is done.
+The Thingy:53 firmware can implement this without waiting on the integration. A packet that matches the vectors below is done. Note that current `detect-firmware-thingy53` (`0.0.23`) only runs inference while BLE-connected and streaming, so firmware work spans both **autonomous disconnected inference** (with ADXL362 motion wake-up) and the **Home Assistant advertisement encoder**.
 
 Identity and radio:
 
 - Stable public or static-random identity address. Privacy / RPA off.
-- Legacy `ADV_NONCONN_IND`, LE 1M, channels 37/38/39, TX power 0 dBm on the SoC path, FEM off.
+- Two concurrent legacy advertising sets (`CONFIG_BT_EXT_ADV_MAX_ADV_SET=2`): keep the existing slow connectable `ADV_IND` set (`Thingy53`, `0x0059` manufacturer data) so the Detect Edge mobile app can reconnect for recording, redeploy, and OTA DFU, and run a second non-connectable `ADV_NONCONN_IND` set (LE 1M, channels 37/38/39, TX power 0 dBm on the SoC path, FEM off) for Home Assistant packets.
 - Flags element always present.
 - Company id and magic as specified. Development builds may use `0xFFFF` and must not be released that way.
-- Local name `DE-` plus the last two address bytes, only when the cleartext packet has room.
+- Local name `DE-` plus the last two address bytes on the Home Assistant set, only when the cleartext packet has room.
 
-On an inference whose confidence is at least the configured threshold (app default 50):
+On an autonomous inference whose confidence is at least the configured threshold (app default 50):
 
-- Increment `sequence` by 1.
-- Advertise type `0x01` for 3 seconds at 100–110 ms, with that sequence, updating `age_s` if a packet happens to go out in a later second.
-- If encryption is on, increment the CCM counter on every single packet and persist the high-water mark in steps of 256.
+- Suppress `background` classes (never increment `sequence` or transmit type `0x01`).
+- For `event` classes (subject to cooldown) and `state` classes (on debounced state transition):
+  - Increment `sequence` by 1.
+  - Advertise type `0x01` for 3 seconds at 100–110 ms, with that sequence, updating `age_s` if a packet happens to go out in a later second.
+  - If encryption is on, increment the CCM counter on every single packet and persist the high-water mark in steps of 256.
 
 Every 60 seconds, and once shortly after boot:
 
 - Advertise type `0x02` three times. Before the first detection, use the "no detection" sentinels (`class_id` `0xFF`, sequence `0`, confidence `0xFF`).
-- Include the current battery percent from the Thingy:53 fuel gauge, or `0xFF` if the gauge cannot be read.
+- Include the current battery percent from the Thingy:53 battery ADC (`src/battery/battery.cpp`), or `0xFF` if the reading is unavailable.
 - Include the firmware build.
 
 On boot and after a model deploy, for 15 minutes:
 
-- Interleave type `0x03` chunks covering every class, and send one immediate full pass.
-- Persist the label strings the app wrote. Cap at 16 classes and 32 UTF-8 bytes each unless product says otherwise (Decisions).
+- Interleave type `0x03` chunks covering every class from `/lfs/model.bin` (already capped at 16 classes × 32 UTF-8 bytes in `model-blob-v1`), and send one immediate full pass.
 
 Encryption, when the app has armed it:
 
@@ -442,9 +462,9 @@ Encryption, when the app has armed it:
 - Refuse to transmit cleartext until the app turns encryption off.
 - Never reuse a counter.
 
-The app side of the same contract: at deploy, write `model_id`, `model_version`, the label table, and optionally the bind key; display the bind key if encryption is on.
+The app and API side of the same contract: `detect-edge-api` assigns `model_id` and `model_version` at export (already exporting `label_roles`), and at deploy the mobile app writes the HA metadata (`model_id`, `model_version`, class roles) and optionally the bind key alongside `/lfs/model.bin`, displaying the bind key when encryption is enabled.
 
-`fw_build` is a uint16 that only goes up. The display string in Home Assistant is that number. A semantic version can wait for a GATT characteristic in phase 2.
+`fw_build` is a uint16 that only goes up. Since `detect-firmware-thingy53` already versions firmware with semver git tags (e.g. `0.0.23`), derive `fw_build` deterministically at build time as `major * 10000 + minor * 100 + patch` (e.g. `0.0.23` → `23`, `1.2.3` → `10203`; fits in `uint16` up to `6.55.35`) rather than maintaining a separate manual build counter. The display string in Home Assistant is that number (a full semver string can wait for a GATT characteristic in phase 2).
 
 ## Testing
 
@@ -577,10 +597,10 @@ Implementations follow the recommendation in the meantime. **Freeze** items chan
 | D1 | Bluetooth Company Identifier | Apply now. Dev builds use `0xFFFF` and are not released. | **Freeze** for the public manifest and nonce. Not a blocker for parser work. |
 | D2 | Encryption at launch | Build it in v1 (M3). App default off, so the common setup stays one confirm step. Users who want it turn it on and paste the key. | Launch copy, not the format. The bit is already in the packet. |
 | D3 | Classes per inference | Firmware sends the top class only. The packet can carry another class later as a second sequence-sharing advertisement. Heartbeats repeat only the primary class. | Product behavior. Not a layout freeze. |
-| D4 | Label limits | 16 classes, 32 UTF-8 bytes each. | App validation. Raise the cap only with a version bump. |
-| D5 | Who assigns ids | The Detect Edge export assigns `model_id`, `model_version`, and `class_id`, and the app writes them with the model. Class ids are stable across renames inside one model; a new model gets a new `model_id`; every deploy bumps `model_version`. | App and firmware storage. Does not change byte positions. |
-| D6 | Where labels come from in v1 | From the device, broadcast out of flash the app wrote. No cloud dependency. Cloud fill-in is phase 2 and never overrides the device or a user rename. | Keeps v1 working offline. |
-| D7 | Confidence threshold | The device filters before it transmits. App default is 50. Home Assistant's option defaults to 0 and only gates the event, not battery. | App default. |
+| D4 | Label limits | 16 classes, 32 UTF-8 bytes each (already matches `model-blob-v1` caps). | App validation. Raise the cap only with a version bump. |
+| D5 | Who assigns ids | Add `model_id` (uint16) and `model_version` (uint8) to `detect-edge-api` export metadata (not present today; API currently uses UUID + `payload_crc32`), and write them + `label_roles` with the model at deploy. Class ids are stable across renames inside one model; a new model gets a new `model_id`; every deploy bumps `model_version`. | API export schema, app, and firmware metadata storage. Does not change byte positions. |
+| D6 | Where labels come from in v1 | From the device, broadcast out of `/lfs/model.bin` that the app already writes. No cloud dependency. Cloud fill-in is phase 2 and never overrides the device or a user rename. | Keeps v1 working offline. |
+| D7 | Confidence threshold and class roles | Firmware suppresses `background` classes, fires `event` classes with cooldown, and fires `state` classes on debounced transitions, all gated on the configured threshold (app default 50). Home Assistant's option defaults to 0 and only gates the event, not battery. | App default and deploy metadata (`label_roles`). |
 | D8 | One event entity or one per class | One event entity. `event_type` is the class slug. Per-class entities would orphan automations on every model deploy. | Automation UX. Say if the device-page picker needs one row per class instead. |
 | D9 | Heartbeat and burst | 60 s heartbeat, 3 s burst at 100–110 ms, freshness window 90 s, availability timeout 15 min. | None. Not on the wire. Change it if a real proxy test shows missed events. |
 | D10 | Product claim | Document the path as best-effort convenience automations. Missed bursts and forged cleartext packets are expected failure modes. | Marketing and docs. The technical limitation is in this spec either way. |
@@ -590,3 +610,5 @@ Implementations follow the recommendation in the meantime. **Freeze** items chan
 | D14 | Who owns the wire format | This repo. Firmware vendors `tests/fixtures/advertisements.json`. | Process. |
 | D15 | Friendly name | Advertised `DE-XXXX` when it fits, otherwise `Detect Edge XXXX`. The user renames it in Home Assistant. The app's room name arrives with account linking or GATT, not in v1. | None for v1. |
 | D16 | Arm / disarm in v1 | Out of v1. Phase 2 GATT, behind a button-opened connectable window and a bonded encrypted link. | None, unless launch needs a dashboard switch on day one. That would pull GATT into M5. |
+| D17 | Phone-app BLE coexistence | Run two legacy advertising sets in v1 (existing slow connectable `ADV_IND` for the phone app + `ADV_NONCONN_IND` for Home Assistant) so deploying a model never locks the app out. Move to a button-triggered connectable window later only if battery profiling demands it. | Firmware advertising setup (does not change HA wire format). |
+| D18 | `fw_build` encoding | Derive deterministically from firmware semver git tags (`major * 10000 + minor * 100 + patch`, e.g. `0.0.23` → `23`) so firmware does not maintain a second build counter. | Firmware CMake build config. |
