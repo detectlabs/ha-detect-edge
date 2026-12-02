@@ -48,7 +48,7 @@ Today's Thingy:53 firmware advertises connectable `ADV_IND` packets named `Thing
 
 In v1, firmware runs **two concurrent legacy advertising sets** on the nRF5340 (`CONFIG_BT_EXT_ADV_MAX_ADV_SET=2`):
 
-- **Phone-app set (`ADV_IND`, slow idle interval):** preserves the existing `Thingy53` name and `0x0059` manufacturer payload so the current mobile app discovers and connects without breaking backwards compatibility. Home Assistant ignores this set because neither the company id nor the `0xDE` magic matches.
+- **Phone-app set (`ADV_IND`, slow idle interval):** preserves the existing `Thingy53` name and `0x0059` manufacturer payload (prefixed with `0xD0`) so the current mobile app discovers and connects without breaking backwards compatibility. Home Assistant ignores this set because it does not match the `0xDE` magic + v1 info byte prefix (`0xDE 0x22` / `0xDE 0x23`).
 - **Home Assistant set (`ADV_NONCONN_IND`):** carries the Detect Edge detection bursts, 60 s heartbeats, and label chunks described in this spec.
 
 If ultra-low-power deployments later need the connectable set off by default, a button-triggered connectable window (see D17) can replace the continuous slow connectable set without changing the Home Assistant wire format.
@@ -68,22 +68,25 @@ The manifest matcher is manufacturer-specific data, not a 128-bit service UUID. 
 ```json
 "bluetooth": [
   {
-    "manufacturer_id": "<assigned company id>",
-    "manufacturer_data_start": [222],
+    "manufacturer_id": 89,
+    "manufacturer_data_start": [222, 34],
+    "connectable": false
+  },
+  {
+    "manufacturer_id": 89,
+    "manufacturer_data_start": [222, 35],
     "connectable": false
   }
 ]
 ```
 
-`manufacturer_id` is the Bluetooth Company Identifier assigned to Detect Labs. `222` (`0xDE`) is the protocol magic, the first byte of manufacturer data (the company id itself is not part of that buffer). `connectable: false` opts in to passive-only controllers and to ESPHome proxies that cannot open a connection. Those proxies are how many installs hear devices in other rooms.
+Initial Thingy:53 / HACS releases use Nordic Semiconductor's Bluetooth Company Identifier `0x0059` (decimal `89`), which the Thingy:53 firmware already uses for its phone-app `0xD0` advertisements. Matching the 2-byte prefix `[222, 34]` (`0xDE 0x22`, v1 cleartext trigger) and `[222, 35]` (`0xDE 0x23`, v1 encrypted trigger) prevents false matches against the phone-app `0xD0` set and other Nordic devices. `connectable: false` opts in to passive-only controllers and to ESPHome proxies that cannot open a connection. Those proxies are how many installs hear devices in other rooms.
 
-The integration then filters on the info-byte version. A future Detect product that shares the company id and does not start with `0xDE` will not match.
-
-Until a company id is assigned, development builds use company id `0xFFFF` and are not for release. The id is a single constant on both sides. It is also an input to the encryption nonce, so test packets and production packets do not decrypt under each other's ids.
+Detect Labs will apply for its own Bluetooth SIG Company Identifier before shipping custom commercial hardware or submitting to Home Assistant core (see D1). The company id is a single constant in firmware and an input to the AES-CCM nonce, so the integration passes the matched `manufacturer_id` into the parser/nonce and can later add Detect Labs' assigned id alongside `89` in `manifest.json` without breaking existing Thingy:53 units.
 
 ### What the scanner actually delivers
 
-The integration subscribes with `bluetooth.async_register_callback` for the device address plus the same manufacturer matcher (`manufacturer_id` and `manufacturer_data_start` `[222]`), `connectable: false`, and `BluetoothScanningMode.PASSIVE`. Address alone is not enough: the phone-app advertising set uses the same identity address, and those `ADV_IND` packets must not reach the parser. Passive mode still receives `ADV_NONCONN_IND`. It does not request scan responses and does not force the adapter out of a user-selected passive mode.
+The integration subscribes with `bluetooth.async_register_callback` for the device address plus `manufacturer_id` (`89`, and later Detect Labs' assigned id) with `manufacturer_data_start` `[222]` (`0xDE`), `connectable: false`, and `BluetoothScanningMode.PASSIVE`. Address alone is not enough: the phone-app advertising set uses the same identity address and `0x0059` company id (prefixed with `0xD0`), and those `ADV_IND` packets must not reach the parser. Passive mode still receives `ADV_NONCONN_IND`. It does not request scan responses and does not force the adapter out of a user-selected passive mode.
 
 Home Assistant suppresses callbacks when the advertisement payload is unchanged. Unencrypted repeats of one event are identical on purpose, so the stack delivers the first copy it hears. Encrypted repeats differ on every packet because the counter increments. The integration dedupes those on the detection sequence, not on the raw bytes.
 
@@ -201,13 +204,13 @@ Cleartext chunk budget is 15 bytes (`24 - 9`). Encrypted chunk budget is 8 bytes
 
 ### Worked cleartext examples
 
-Company id `0xFFFF` (development only). Replace the two `FF FF` bytes with the assigned id, little-endian, before release. Displayed address `AA:BB:CC:DD:EE:FF`.
+Company id `0x0059` (Nordic Semiconductor, `59 00` little-endian on air; see D1). Displayed address `AA:BB:CC:DD:EE:FF`.
 
 Detection, model `7` version `3`, class `1`, confidence `92`, sequence `300`, age `0`, battery `80`, firmware build `260`:
 
 ```
 02 01 06
-12 FF FF FF
+12 FF 59 00
 DE 22 01 07 00 03 01 5C 2C 01 00 00 50 04 01
 08 09 44 45 2D 45 45 46 46
 ```
@@ -217,7 +220,7 @@ The last element is the complete local name `DE-EEFF` (the last two address byte
 As a single buffer the cleartext example is 31 bytes:
 
 ```
-02010612FFFFFFDE2201070003015C2C010000500401080944452D45454646
+02010612FF5900DE2201070003015C2C010000500401080944452D45454646
 ```
 
 Label chunk for class `1`, text `impact`:
@@ -261,22 +264,22 @@ Replay protection, which the integration must actually implement (BTHome's own d
 - Once a bind key is stored, cleartext packets from that address are ignored. Accepting them would let anyone forge events with a cloned address, which is the hole BTHome leaves open.
 - A failed MIC does not update entities. The options flow can replace the key or reset the stored counter after a re-flash that wiped the high-water mark.
 
-Worked encrypted packet, same detection as above, counter `1`, key `00112233445566778899aabbccddeeff`, company id `0xFFFF`:
+Worked encrypted packet, same detection as above, counter `1`, key `00112233445566778899aabbccddeeff`, company id `0x0059`:
 
 ```
-nonce      FF EE DD CC BB AA FF FF 23 01 00 00 00
+nonce      FF EE DD CC BB AA 59 00 23 01 00 00 00
 body       01 07 00 03 01 5C 2C 01 00 00 50 04 01
-ciphertext A6 A7 6E 81 24 E1 1B EE EF 88 04 CC DA
-mic        3E D3 F4 0B
+ciphertext 1E 6F 66 39 47 62 FF 91 16 14 41 C7 87
+mic        28 05 F2 C2
 ```
 
 Full advertisement (30 bytes, no local name):
 
 ```
-0201061AFFFFFFDE2301000000A6A76E8124E11BEEEF8804CCDA3ED3F40B
+0201061AFF5900DE23010000001E6F66394762FF91161441C7872805F2C2
 ```
 
-This key and company id are test fixtures, not a device secret.
+This key is a test fixture, not a device secret.
 
 ### Dedupe and freshness
 
@@ -435,7 +438,7 @@ Identity and radio:
 - Stable public or static-random identity address. Privacy / RPA off.
 - Two concurrent legacy advertising sets (`CONFIG_BT_EXT_ADV_MAX_ADV_SET=2`): keep the existing slow connectable `ADV_IND` set (`Thingy53`, `0x0059` manufacturer data) so the Detect Edge mobile app can reconnect for recording, redeploy, and OTA DFU, and run a second non-connectable `ADV_NONCONN_IND` set (LE 1M, channels 37/38/39, TX power 0 dBm on the SoC path, FEM off) for Home Assistant packets.
 - Flags element always present.
-- Company id and magic as specified. Development builds may use `0xFFFF` and must not be released that way.
+- Company id (`0x0059` for initial Thingy:53 HACS releases; see D1) and `0xDE` magic as specified.
 - Local name `DE-` plus the last two address bytes on the Home Assistant set, only when the cleartext packet has room.
 
 On an autonomous inference whose confidence is at least the configured threshold (app default 50):
@@ -543,7 +546,7 @@ tests/
 }
 ```
 
-`manifest.json` shape, company id filled in before release:
+`manifest.json` shape:
 
 ```json
 {
@@ -557,8 +560,13 @@ tests/
   "integration_type": "device",
   "bluetooth": [
     {
-      "manufacturer_id": 65535,
-      "manufacturer_data_start": [222],
+      "manufacturer_id": 89,
+      "manufacturer_data_start": [222, 34],
+      "connectable": false
+    },
+    {
+      "manufacturer_id": 89,
+      "manufacturer_data_start": [222, 35],
       "connectable": false
     }
   ],
@@ -566,7 +574,7 @@ tests/
 }
 ```
 
-`65535` is the development company id and stays out of the public listing. No `requirements` entry: the parser is in-tree, and `cryptography` (AES-CCM) ships with Home Assistant. A split-out `detect-edge-ble` package is the step to take when submitting to core, the way BTHome uses `bthome-ble`. It is not a v1 requirement.
+`89` (`0x0059`, Nordic Semiconductor) is used for initial Thingy:53 HACS releases; when Detect Labs obtains its own Bluetooth SIG Company Identifier, add matching entries for the new id while keeping `89` for backwards compatibility with older Thingy:53 firmware. No `requirements` entry: the parser is in-tree, and `cryptography` (AES-CCM) ships with Home Assistant. A split-out `detect-edge-ble` package is the step to take when submitting to core, the way BTHome uses `bthome-ble`. It is not a v1 requirement.
 
 `quality_scale` is omitted from the manifest until the rules actually pass. The design targets the Gold bar (config flow, unique id, discovery, translations, diagnostics, device registry, tests) without claiming the tier early.
 
@@ -594,7 +602,7 @@ Implementations follow the recommendation in the meantime. **Freeze** items chan
 
 | # | Decision | Recommendation | Blocks |
 | --- | --- | --- | --- |
-| D1 | Bluetooth Company Identifier | Apply now. Dev builds use `0xFFFF` and are not released. | **Freeze** for the public manifest and nonce. Not a blocker for parser work. |
+| D1 | Bluetooth Company Identifier | **Decided:** Use Nordic's `0x0059` (`89`) with 2-byte prefix `[0xDE, 0x22]` / `[0xDE, 0x23]` for initial Thingy:53 HACS releases. Apply for Detect Labs' own SIG Company ID later (before commercial hardware or HA core submission) and support both ids in `manifest.json` / parser during migration. | Unblocked for v1 / HACS. |
 | D2 | Encryption at launch | Build it in v1 (M3). App default off, so the common setup stays one confirm step. Users who want it turn it on and paste the key. | Launch copy, not the format. The bit is already in the packet. |
 | D3 | Classes per inference | Firmware sends the top class only. The packet can carry another class later as a second sequence-sharing advertisement. Heartbeats repeat only the primary class. | Product behavior. Not a layout freeze. |
 | D4 | Label limits | 16 classes, 32 UTF-8 bytes each (already matches `model-blob-v1` caps). | App validation. Raise the cap only with a version bump. |
