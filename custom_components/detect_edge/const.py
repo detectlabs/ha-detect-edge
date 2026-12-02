@@ -49,3 +49,13 @@ AES_CCM_TAG_LEN: Final = 4
 MAX_RECENT_SEQUENCES: Final = 64
 FRESHNESS_WINDOW_S: Final = 90
 AVAILABILITY_TIMEOUT_S: Final = 900  # 15 minutes
+
+# Config entry data / options keys
+CONF_ADDRESS: Final = "address"
+CONF_BIND_KEY: Final = "bindkey"
+CONF_MIN_CONFIDENCE: Final = "min_confidence"
+CONF_LABEL_OVERRIDES: Final = "label_overrides"
+CONF_RESET_COUNTER: Final = "reset_counter"
+
+DEFAULT_MIN_CONFIDENCE: Final = 0
+STORAGE_VERSION: Final = 1

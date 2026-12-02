@@ -1,0 +1,23 @@
+{
+  "entity": {
+    "event": {
+      "detection": {
+        "default": "mdi:radar"
+      }
+    },
+    "sensor": {
+      "last_detection": {
+        "default": "mdi:radar"
+      },
+      "detection_count": {
+        "default": "mdi:counter"
+      },
+      "firmware": {
+        "default": "mdi:chip"
+      },
+      "model_version": {
+        "default": "mdi:tag-outline"
+      }
+    }
+  }
+}

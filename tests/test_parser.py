@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
+import ast
 import json
 from pathlib import Path
-import sys
 from typing import Any
 
 import pytest
@@ -44,11 +44,16 @@ VECTORS = _load_vectors()
 
 
 def test_parser_has_no_homeassistant_imports() -> None:
-    """Parser must remain pure Python with zero Home Assistant dependency."""
-    assert not any(
-        mod == "homeassistant" or mod.startswith("homeassistant.")
-        for mod in sys.modules
-    )
+    """Parser and constants modules must remain pure Python with zero HA imports."""
+    pkg_dir = Path(__file__).parent.parent / "custom_components" / "detect_edge"
+    for filename in ("const.py", "parser.py"):
+        tree = ast.parse((pkg_dir / filename).read_text(encoding="utf-8"), filename)
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Import):
+                for alias in node.names:
+                    assert not alias.name.startswith("homeassistant")
+            elif isinstance(node, ast.ImportFrom) and node.module is not None:
+                assert not node.module.startswith("homeassistant")
 
 
 def test_first_three_vectors_match_spec_order() -> None:

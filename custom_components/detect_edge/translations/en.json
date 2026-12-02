@@ -1,0 +1,94 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Select a Detect Edge device",
+        "description": "Choose a discovered Detect Edge Thingy:53 device to add.",
+        "data": {
+          "address": "Device"
+        }
+      },
+      "bindkey": {
+        "title": "Enter encryption bind key",
+        "description": "Enter the 32-character hexadecimal bind key for {name} ({address}).",
+        "data": {
+          "bindkey": "Bind key"
+        },
+        "data_description": {
+          "bindkey": "Copy the 32-character hex bind key shown in the Detect Edge mobile app under the device's Home Assistant settings."
+        }
+      },
+      "confirm": {
+        "title": "Confirm Detect Edge device",
+        "description": "Add **{name}** (`{address}`)?\n\n- **Firmware build:** {fw_build}\n- **Model ID:** {model_id}"
+      }
+    },
+    "error": {
+      "invalid_bindkey": "Bind key must be exactly 32 hexadecimal characters.",
+      "decryption_failed": "Could not decrypt the latest advertisement with this bind key.",
+      "no_advertisement": "No recent advertisement available from this device. Try again when the device broadcasts."
+    },
+    "abort": {
+      "already_configured": "This device is already configured.",
+      "no_devices_found": "No unconfigured Detect Edge devices were found.",
+      "not_supported": "This Bluetooth device is not a supported Detect Edge v1 advertiser."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Detect Edge options",
+        "description": "Configure detection filtering, custom label overrides, or encryption settings.",
+        "data": {
+          "min_confidence": "Minimum confidence (%)",
+          "label_overrides": "Label overrides",
+          "bindkey": "Replace bind key (optional)",
+          "reset_counter": "Reset stored AES-CCM replay counter"
+        },
+        "data_description": {
+          "min_confidence": "Only fire detection events at or above this confidence (0–100). Battery and heartbeats still update.",
+          "label_overrides": "One override per line in the format model_id:model_version:class_id=Display Name (for example, 7:3:1=Front Door Impact).",
+          "bindkey": "Leave blank to keep the current encryption setting, or enter a new 32-character hex bind key.",
+          "reset_counter": "Check after re-flashing the device if its flash counter high-water mark was wiped."
+        }
+      }
+    },
+    "error": {
+      "invalid_bindkey": "Bind key must be exactly 32 hexadecimal characters.",
+      "invalid_label_overrides": "Each non-empty line must use the format model_id:model_version:class_id=Label."
+    }
+  },
+  "entity": {
+    "event": {
+      "detection": {
+        "name": "Detection"
+      }
+    },
+    "sensor": {
+      "last_detection": {
+        "name": "Last detection"
+      },
+      "detection_count": {
+        "name": "Detection count"
+      },
+      "battery": {
+        "name": "Battery"
+      },
+      "rssi": {
+        "name": "Signal strength"
+      },
+      "firmware": {
+        "name": "Firmware"
+      },
+      "model_version": {
+        "name": "Model version"
+      }
+    }
+  },
+  "issues": {
+    "model_changed": {
+      "title": "Model changed on {device_name}",
+      "description": "The deployed model on **{device_name}** changed from model `{old_model}` to `{new_model}`. Automations that match a specific `event_type` should be rechecked against the new model's class labels."
+    }
+  }
+}
