@@ -200,7 +200,7 @@ Labels are short UTF-8 strings fragmented across advertisements.
 | 8 | 1 | total_len | Full label length, 1–32 |
 | 9 | n | chunk | UTF-8 bytes |
 
-Cleartext chunk budget is 15 bytes (`24 - 9`). Encrypted chunk budget is 8 bytes (see below). A label of 16 bytes ("glass_break" is 11 and fits in one cleartext packet) may take two cleartext packets or more encrypted ones. The integration assembles chunks by `(model_id, model_version, class_id, offset)`. A chunk that disagrees with bytes already accepted for that offset is dropped, and that label is marked incomplete until a consistent set arrives. `total_len` above 32, an empty label, truncated UTF-8, and control characters other than space are rejected.
+Cleartext chunk budget is 15 bytes (`24 - 9`). Encrypted chunk budget is 7 bytes (see below). A label of 16 bytes ("glass_break" is 11 and fits in one cleartext packet) may take two cleartext packets or more encrypted ones. The integration assembles chunks by `(model_id, model_version, class_id, offset)`. A chunk that disagrees with bytes already accepted for that offset is dropped, and that label is marked incomplete until a consistent set arrives. `total_len` above 32, an empty label, truncated UTF-8, and control characters other than space are rejected.
 
 ### Worked cleartext examples
 
@@ -243,7 +243,7 @@ When info bit 0 is set, the payload is:
 | 6 | 13 | ciphertext of the 13-byte body (type through fw_build) | no |
 | 19 | 4 | MIC | yes |
 
-That is 23 bytes, inside the 24-byte budget. Label plaintext is `type` through the chunk (6 bytes plus the chunk). The encrypted plaintext budget is 14 bytes, so an encrypted label chunk is at most 8 bytes. Detection and heartbeat bodies are 13 bytes and fit.
+That is 23 bytes, inside the 24-byte budget. Label plaintext is `type` through the chunk (7 bytes plus the chunk). The encrypted plaintext budget is 14 bytes (`24 - 2 header - 4 counter - 4 MIC`), so an encrypted label chunk is at most 7 bytes. Detection and heartbeat bodies are 13 bytes and fit.
 
 Nonce, 13 bytes, matching the BTHome layout with our wrapper id in place of their UUID:
 
