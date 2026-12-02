@@ -20,7 +20,7 @@ from tests.ha_helpers import (
     make_service_info,
 )
 
-pytestmark = pytest.mark.usefixtures("enable_custom_integrations")
+pytestmark = pytest.mark.usefixtures("enable_custom_integrations", "mock_bluetooth")
 
 
 async def test_sensors_device_registry_and_restart_persistence(

@@ -26,7 +26,7 @@ from tests.ha_helpers import (
     make_service_info,
 )
 
-pytestmark = pytest.mark.usefixtures("enable_custom_integrations")
+pytestmark = pytest.mark.usefixtures("enable_custom_integrations", "mock_bluetooth")
 
 
 async def test_bluetooth_discovery_unencrypted_confirm(hass: HomeAssistant) -> None:

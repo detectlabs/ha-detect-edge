@@ -38,7 +38,7 @@ from tests.ha_helpers import (
     make_service_info,
 )
 
-pytestmark = pytest.mark.usefixtures("enable_custom_integrations")
+pytestmark = pytest.mark.usefixtures("enable_custom_integrations", "mock_bluetooth")
 
 
 async def _setup_with_bt_capture(
