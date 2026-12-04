@@ -20,7 +20,7 @@ from custom_components.detect_edge.const import (
 from custom_components.detect_edge.parser import build_nonce
 
 TEST_ADDRESS = "AA:BB:CC:DD:EE:FF"
-TEST_BIND_KEY_HEX = "00112233445566778899aabbccddeeff"
+TEST_BIND_KEY_HEX = "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f"
 TEST_BIND_KEY = bytes.fromhex(TEST_BIND_KEY_HEX)
 
 

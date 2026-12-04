@@ -1,6 +1,6 @@
 {
   "$schema_version": 1,
-  "description": "Golden BLE advertisement vectors for Detect Edge v1 (SPEC.md). Source of truth for ha-detect-edge and detect-firmware-thingy53.",
+  "description": "Golden BLE advertisement vectors for Detect Edge v1 (SPEC.md, AES-256-CCM). Source of truth for ha-detect-edge and detect-firmware-thingy53.",
   "vectors": [
     {
       "name": "cleartext_detection_spec_example",
@@ -54,18 +54,18 @@
     },
     {
       "name": "encrypted_detection_spec_example",
-      "description": "SPEC.md worked AES-CCM encrypted detection (30-byte legacy adv, counter 1)",
+      "description": "SPEC.md worked AES-256-CCM encrypted detection (30-byte legacy adv, counter 1)",
       "address": "AA:BB:CC:DD:EE:FF",
       "address_on_air_hex": "FFEEDDCCBBAA",
       "company_id": 89,
-      "bind_key_hex": "00112233445566778899AABBCCDDEEFF",
+      "bind_key_hex": "000102030405060708090A0B0C0D0E0F101112131415161718191A1B1C1D1E1F",
       "nonce_hex": "FFEEDDCCBBAA59002301000000",
       "plaintext_body_hex": "01070003015C2C010000500401",
-      "ciphertext_hex": "1E6F66394762FF91161441C787",
-      "mic_hex": "2805F2C2",
-      "raw_adv_hex": "0201061AFF5900DE23010000001E6F66394762FF91161441C7872805F2C2",
+      "ciphertext_hex": "CA560BE5E5A31F2A86D3FC18C9",
+      "mic_hex": "82F32219",
+      "raw_adv_hex": "0201061AFF5900DE2301000000CA560BE5E5A31F2A86D3FC18C982F32219",
       "local_name": null,
-      "manufacturer_data_hex": "DE23010000001E6F66394762FF91161441C7872805F2C2",
+      "manufacturer_data_hex": "DE2301000000CA560BE5E5A31F2A86D3FC18C982F32219",
       "expected": {
         "status": "ok",
         "kind": "detection",
@@ -165,9 +165,9 @@
       "address": "AA:BB:CC:DD:EE:FF",
       "address_on_air_hex": "FFEEDDCCBBAA",
       "company_id": 89,
-      "bind_key_hex": "00112233445566778899AABBCCDDEEFF",
+      "bind_key_hex": "000102030405060708090A0B0C0D0E0F101112131415161718191A1B1C1D1E1F",
       "nonce_hex": "FFEEDDCCBBAA59002302000000",
-      "manufacturer_data_hex": "DE230200000033351A7E8037AEBA615E29DAE2B21E4ABF4B",
+      "manufacturer_data_hex": "DE2302000000836AA030FF01BEC3E57EA281472CFD41F4E0",
       "expected": {
         "status": "ok",
         "kind": "label",
@@ -190,9 +190,9 @@
       "address": "AA:BB:CC:DD:EE:FF",
       "address_on_air_hex": "FFEEDDCCBBAA",
       "company_id": 89,
-      "bind_key_hex": "00112233445566778899AABBCCDDEEFF",
+      "bind_key_hex": "000102030405060708090A0B0C0D0E0F101112131415161718191A1B1C1D1E1F",
       "nonce_hex": "FFEEDDCCBBAA59002303000000",
-      "manufacturer_data_hex": "DE2303000000B58F58301A995B96FA3FF2FC9161E5",
+      "manufacturer_data_hex": "DE2303000000E2983CCFF8446BFBFB001496C8D065",
       "expected": {
         "status": "ok",
         "kind": "label",
@@ -263,12 +263,12 @@
     },
     {
       "name": "error_bad_mic",
-      "description": "Flipping the last MIC byte causes AES-CCM rejection",
+      "description": "Flipping the last MIC byte causes AES-256-CCM rejection",
       "address": "AA:BB:CC:DD:EE:FF",
       "address_on_air_hex": "FFEEDDCCBBAA",
       "company_id": 89,
-      "bind_key_hex": "00112233445566778899AABBCCDDEEFF",
-      "manufacturer_data_hex": "DE23010000001E6F66394762FF91161441C7872805F2C3",
+      "bind_key_hex": "000102030405060708090A0B0C0D0E0F101112131415161718191A1B1C1D1E1F",
+      "manufacturer_data_hex": "DE2301000000CA560BE5E5A31F2A86D3FC18C982F32218",
       "expected": {
         "status": "error",
         "error_code": "mic_failed"
@@ -280,8 +280,8 @@
       "address": "AA:BB:CC:DD:EE:FF",
       "address_on_air_hex": "FFEEDDCCBBAA",
       "company_id": 65535,
-      "bind_key_hex": "00112233445566778899AABBCCDDEEFF",
-      "manufacturer_data_hex": "DE23010000001E6F66394762FF91161441C7872805F2C2",
+      "bind_key_hex": "000102030405060708090A0B0C0D0E0F101112131415161718191A1B1C1D1E1F",
+      "manufacturer_data_hex": "DE2301000000CA560BE5E5A31F2A86D3FC18C982F32219",
       "expected": {
         "status": "error",
         "error_code": "mic_failed"
@@ -293,8 +293,8 @@
       "address": "FF:EE:DD:CC:BB:AA",
       "address_on_air_hex": "AABBCCDDEEFF",
       "company_id": 89,
-      "bind_key_hex": "00112233445566778899AABBCCDDEEFF",
-      "manufacturer_data_hex": "DE23010000001E6F66394762FF91161441C7872805F2C2",
+      "bind_key_hex": "000102030405060708090A0B0C0D0E0F101112131415161718191A1B1C1D1E1F",
+      "manufacturer_data_hex": "DE2301000000CA560BE5E5A31F2A86D3FC18C982F32219",
       "expected": {
         "status": "error",
         "error_code": "mic_failed"
@@ -306,9 +306,9 @@
       "address": "AA:BB:CC:DD:EE:FF",
       "address_on_air_hex": "FFEEDDCCBBAA",
       "company_id": 89,
-      "bind_key_hex": "00112233445566778899AABBCCDDEEFF",
+      "bind_key_hex": "000102030405060708090A0B0C0D0E0F101112131415161718191A1B1C1D1E1F",
       "last_counter": 1,
-      "manufacturer_data_hex": "DE23010000001E6F66394762FF91161441C7872805F2C2",
+      "manufacturer_data_hex": "DE2301000000CA560BE5E5A31F2A86D3FC18C982F32219",
       "expected": {
         "status": "error",
         "error_code": "replay"
@@ -320,9 +320,9 @@
       "address": "AA:BB:CC:DD:EE:FF",
       "address_on_air_hex": "FFEEDDCCBBAA",
       "company_id": 89,
-      "bind_key_hex": "00112233445566778899AABBCCDDEEFF",
+      "bind_key_hex": "000102030405060708090A0B0C0D0E0F101112131415161718191A1B1C1D1E1F",
       "last_counter": 5,
-      "manufacturer_data_hex": "DE23010000001E6F66394762FF91161441C7872805F2C2",
+      "manufacturer_data_hex": "DE2301000000CA560BE5E5A31F2A86D3FC18C982F32219",
       "expected": {
         "status": "error",
         "error_code": "replay"
@@ -334,7 +334,7 @@
       "address": "AA:BB:CC:DD:EE:FF",
       "address_on_air_hex": "FFEEDDCCBBAA",
       "company_id": 89,
-      "bind_key_hex": "00112233445566778899AABBCCDDEEFF",
+      "bind_key_hex": "000102030405060708090A0B0C0D0E0F101112131415161718191A1B1C1D1E1F",
       "manufacturer_data_hex": "DE2201070003015C2C010000500401",
       "expected": {
         "status": "error",
@@ -347,10 +347,23 @@
       "address": "AA:BB:CC:DD:EE:FF",
       "address_on_air_hex": "FFEEDDCCBBAA",
       "company_id": 89,
-      "manufacturer_data_hex": "DE23010000001E6F66394762FF91161441C7872805F2C2",
+      "manufacturer_data_hex": "DE2301000000CA560BE5E5A31F2A86D3FC18C982F32219",
       "expected": {
         "status": "error",
         "error_code": "bind_key_required"
+      }
+    },
+    {
+      "name": "error_all_zero_bind_key",
+      "description": "All-zero 32-byte bind key is rejected as invalid_bind_key",
+      "address": "AA:BB:CC:DD:EE:FF",
+      "address_on_air_hex": "FFEEDDCCBBAA",
+      "company_id": 89,
+      "bind_key_hex": "0000000000000000000000000000000000000000000000000000000000000000",
+      "manufacturer_data_hex": "DE2301000000CA560BE5E5A31F2A86D3FC18C982F32219",
+      "expected": {
+        "status": "error",
+        "error_code": "invalid_bind_key"
       }
     },
     {

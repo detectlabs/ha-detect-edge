@@ -272,7 +272,7 @@ def parse_advertisement(
         payload: Manufacturer data starting at the 0xDE magic byte.
         address: Device MAC string ('AA:BB:CC:DD:EE:FF') or 6-byte on-air address.
         company_id: 16-bit Bluetooth Company Identifier from the AD wrapper.
-        bind_key: Optional 16-byte AES-CCM bind key. When set, cleartext packets
+        bind_key: Optional 32-byte AES-256-CCM bind key. When set, cleartext packets
             are rejected to prevent downgrade/forgery attacks.
         last_counter: Highest previously accepted uint32 AES-CCM counter.
             Encrypted packets with counter <= last_counter are rejected as replays.
@@ -322,6 +322,11 @@ def parse_advertisement(
             return ParseError(
                 ParseErrorCode.INVALID_BIND_KEY,
                 f"Bind key must be {AES_CCM_KEY_LEN} bytes, got {len(bind_key)}",
+            )
+        if not any(bind_key):
+            return ParseError(
+                ParseErrorCode.INVALID_BIND_KEY,
+                "Bind key must not be all zeros",
             )
         min_encrypted_len = HEADER_LEN + COUNTER_LEN + 1 + AES_CCM_TAG_LEN
         if len(payload) < min_encrypted_len:

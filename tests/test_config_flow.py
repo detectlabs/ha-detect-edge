@@ -103,7 +103,7 @@ async def test_bluetooth_discovery_encrypted_bindkey_flow(
         assert result["type"] is FlowResultType.FORM
         assert result["step_id"] == "bindkey"
 
-        # Invalid hex length
+        # Invalid hex length (old 32-char AES-128 key also rejected)
         bad_len = await hass.config_entries.flow.async_configure(
             result["flow_id"], user_input={CONF_BIND_KEY: "abcd"}
         )
@@ -111,9 +111,17 @@ async def test_bluetooth_discovery_encrypted_bindkey_flow(
         assert bad_len["step_id"] == "bindkey"
         assert bad_len["errors"] == {CONF_BIND_KEY: "invalid_bindkey"}
 
-        # Wrong 32-hex key -> decryption_failed, no entry created
+        # All-zero 64-hex key rejected
+        zero_key = await hass.config_entries.flow.async_configure(
+            result["flow_id"], user_input={CONF_BIND_KEY: "00" * 32}
+        )
+        assert zero_key["type"] is FlowResultType.FORM
+        assert zero_key["step_id"] == "bindkey"
+        assert zero_key["errors"] == {CONF_BIND_KEY: "invalid_bindkey"}
+
+        # Wrong 64-hex key -> decryption_failed, no entry created
         wrong_key = await hass.config_entries.flow.async_configure(
-            result["flow_id"], user_input={CONF_BIND_KEY: "ff" * 16}
+            result["flow_id"], user_input={CONF_BIND_KEY: "ff" * 32}
         )
         assert wrong_key["type"] is FlowResultType.FORM
         assert wrong_key["step_id"] == "bindkey"
@@ -203,6 +211,13 @@ async def test_options_flow_confidence_overrides_bindkey_and_counter_reset(
     )
     entry.add_to_hass(hass)
 
+    new_key = "11" * 32
+    new_key_info = make_service_info(
+        make_detection_payload(bind_key=bytes.fromhex(new_key), counter=1),
+        name="",
+        connectable=False,
+    )
+
     with (
         patch(
             "custom_components.detect_edge.coordinator.bluetooth.async_register_callback",
@@ -211,6 +226,10 @@ async def test_options_flow_confidence_overrides_bindkey_and_counter_reset(
         patch(
             "custom_components.detect_edge.coordinator.bluetooth.async_last_service_info",
             return_value=None,
+        ),
+        patch(
+            "custom_components.detect_edge.config_flow.bluetooth.async_last_service_info",
+            return_value=new_key_info,
         ),
     ):
         assert await hass.config_entries.async_setup(entry.entry_id)
@@ -248,7 +267,20 @@ async def test_options_flow_confidence_overrides_bindkey_and_counter_reset(
         assert bad_key["type"] is FlowResultType.FORM
         assert bad_key["errors"] == {CONF_BIND_KEY: "invalid_bindkey"}
 
-        new_key = "11" * 16
+        # Wrong replacement bind key fails verification against cached encrypted ad
+        wrong_key = await hass.config_entries.options.async_configure(
+            init["flow_id"],
+            user_input={
+                CONF_MIN_CONFIDENCE: 60,
+                CONF_LABEL_OVERRIDES: "7:3:1=Front Door Impact",
+                CONF_BIND_KEY: "22" * 32,
+                CONF_RESET_COUNTER: False,
+            },
+        )
+        assert wrong_key["type"] is FlowResultType.FORM
+        assert wrong_key["errors"] == {"base": "decryption_failed"}
+        assert entry.data[CONF_BIND_KEY] == TEST_BIND_KEY_HEX
+
         saved = await hass.config_entries.options.async_configure(
             init["flow_id"],
             user_input={

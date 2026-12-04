@@ -107,13 +107,15 @@ def _inspect_discovery(
 
 
 def _parse_bindkey_hex(raw: str) -> str | None:
-    """Normalize and validate a 32-character hex AES-CCM bind key."""
+    """Normalize and validate a non-zero 64-character hex AES-256-CCM bind key."""
     cleaned = raw.strip().lower()
     if len(cleaned) != AES_CCM_KEY_LEN * 2:
         return None
     try:
-        bytes.fromhex(cleaned)
+        key_bytes = bytes.fromhex(cleaned)
     except ValueError:
+        return None
+    if not any(key_bytes):
         return None
     return cleaned
 
@@ -227,7 +229,7 @@ class DetectEdgeConfigFlow(ConfigFlow, domain=DOMAIN):
     async def async_step_bindkey(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """Ask for the 32-character hex bind key and verify decryption on the latest ad."""
+        """Ask for the 64-character hex bind key and verify decryption on the latest ad."""
         assert self._discovery is not None
         errors: dict[str, str] = {}
 
@@ -265,7 +267,13 @@ class DetectEdgeConfigFlow(ConfigFlow, domain=DOMAIN):
 
         return self.async_show_form(
             step_id="bindkey",
-            data_schema=vol.Schema({vol.Required(CONF_BIND_KEY): str}),
+            data_schema=vol.Schema(
+                {
+                    vol.Required(CONF_BIND_KEY): TextSelector(
+                        TextSelectorConfig(type=TextSelectorType.PASSWORD)
+                    )
+                }
+            ),
             description_placeholders={
                 "name": self._discovery.name,
                 "address": self._discovery.address,
@@ -331,6 +339,31 @@ class DetectEdgeOptionsFlow(OptionsFlow):
                 normalized_key = _parse_bindkey_hex(raw_bindkey)
                 if normalized_key is None:
                     errors[CONF_BIND_KEY] = "invalid_bindkey"
+                else:
+                    address = str(self.config_entry.data.get(CONF_ADDRESS, "")).upper()
+                    last_info = (
+                        bluetooth.async_last_service_info(
+                            self.hass, address, connectable=False
+                        )
+                        if address
+                        else None
+                    )
+                    if last_info is not None:
+                        matched = extract_detect_mfg_entry(last_info)
+                        if (
+                            matched is not None
+                            and len(matched[1]) >= HEADER_LEN
+                            and matched[1][0] == PROTOCOL_MAGIC
+                            and bool(matched[1][1] & INFO_ENCRYPTED_BIT)
+                        ):
+                            parsed = parse_advertisement(
+                                matched[1],
+                                address,
+                                company_id=matched[0],
+                                bind_key=bytes.fromhex(normalized_key),
+                            )
+                            if isinstance(parsed, ParseError):
+                                errors["base"] = "decryption_failed"
 
             if not errors and parsed_overrides is not None:
                 if normalized_key is not None:
@@ -378,7 +411,9 @@ class DetectEdgeOptionsFlow(OptionsFlow):
                     ): TextSelector(
                         TextSelectorConfig(type=TextSelectorType.TEXT, multiline=True)
                     ),
-                    vol.Optional(CONF_BIND_KEY, default=""): str,
+                    vol.Optional(CONF_BIND_KEY, default=""): TextSelector(
+                        TextSelectorConfig(type=TextSelectorType.PASSWORD)
+                    ),
                     vol.Optional(CONF_RESET_COUNTER, default=False): bool,
                 }
             ),

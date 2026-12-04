@@ -30,7 +30,7 @@ Distribution is HACS first. The repo goes public at launch. The layout and quali
 1. The user trains a model in the Detect Edge app and deploys it to a Thingy:53. The phone writes the model (which already embeds the class labels in `model-blob-v1`), the Home Assistant deployment metadata (`model_id`, `model_version`, class roles), and (if encryption is on) the bind key over the BLE connection it already has.
 2. The device starts legacy Home Assistant advertising alongside its existing phone-app connectable advertising so the mobile app can still reconnect later for recording, redeploying, or OTA DFU.
 3. Home Assistant, with the Bluetooth integration enabled, raises the usual discovery prompt: a Detect Edge device was found. This works for the host adapter and for an ESPHome Bluetooth proxy.
-4. The user opens the prompt and confirms. If the advertisement has the encryption bit set, the flow asks for the 32-character hex bind key shown in the app, then confirms. Unencrypted devices skip that step. There is no YAML.
+4. The user opens the prompt and confirms. If the advertisement has the encryption bit set, the flow asks for the 64-character hex bind key shown in the app, then confirms. Unencrypted devices skip that step. There is no YAML.
 5. The device page shows a detection event, the last detection, a counter, and battery. RSSI, firmware build, and model version are on the device page as diagnostic entities. Firmware build is also the device's software version.
 6. The user adds an automation from the device page: when the detection event fires and the type is `impact`, send a notification. The example below is that automation in YAML.
 
@@ -231,7 +231,7 @@ DE 22 03 07 00 03 01 00 06 69 6D 70 61 63 74
 
 ### Encryption
 
-Optional, selected per device from the Detect Edge app. Same construction as BTHome v2: AES-CCM, 16-byte key, 4-byte message integrity code (MIC).
+Optional, selected per device from the Detect Edge app. Same framing as BTHome v2, upgraded to AES-256-CCM: 32-byte key (zero extra bytes on the wire), 4-byte message integrity code (MIC).
 
 When info bit 0 is set, the payload is:
 
@@ -253,9 +253,9 @@ address (6, on-air byte order) || company_id (2, on-air) || info (1) || counter 
 
 On-air address order is the reverse of the displayed string. Displayed `AA:BB:CC:DD:EE:FF` goes into the nonce as `FF EE DD CC BB AA`. Getting this backwards is the usual interop bug; the vector below is the check.
 
-No additional authenticated data. The magic, info, and counter are covered because they are part of the nonce: changing them makes decryption fail.
+No additional authenticated data. The device address, company id, info byte, and counter are bound into the nonce, so changing any of them makes decryption fail.
 
-The app generates the key, writes it to the device over the phone's existing connection, and shows it as 32 hex characters. Home Assistant only accepts the paste. The key lives in the config entry and is never logged.
+The app generates a non-zero 32-byte key, writes it to the device over the phone's existing connection, and shows it as 64 hex characters. Home Assistant only accepts the paste. The key lives in the config entry and is never logged.
 
 Replay protection, which the integration must actually implement (BTHome's own docs note that many receivers do not):
 
@@ -264,19 +264,19 @@ Replay protection, which the integration must actually implement (BTHome's own d
 - Once a bind key is stored, cleartext packets from that address are ignored. Accepting them would let anyone forge events with a cloned address, which is the hole BTHome leaves open.
 - A failed MIC does not update entities. The options flow can replace the key or reset the stored counter after a re-flash that wiped the high-water mark.
 
-Worked encrypted packet, same detection as above, counter `1`, key `00112233445566778899aabbccddeeff`, company id `0x0059`:
+Worked encrypted packet, same detection as above, counter `1`, key `000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f`, company id `0x0059`:
 
 ```
 nonce      FF EE DD CC BB AA 59 00 23 01 00 00 00
 body       01 07 00 03 01 5C 2C 01 00 00 50 04 01
-ciphertext 1E 6F 66 39 47 62 FF 91 16 14 41 C7 87
-mic        28 05 F2 C2
+ciphertext CA 56 0B E5 E5 A3 1F 2A 86 D3 FC 18 C9
+mic        82 F3 22 19
 ```
 
 Full advertisement (30 bytes, no local name):
 
 ```
-0201061AFF5900DE23010000001E6F66394762FF91161441C7872805F2C2
+0201061AFF5900DE2301000000CA560BE5E5A31F2A86D3FC18C982F32219
 ```
 
 This key is a test fixture, not a device secret.
@@ -332,7 +332,7 @@ Minimum Home Assistant version: 2025.1.0.
 | --- | --- |
 | `bluetooth` | Matcher hit. Abort if this address is already configured. Parse far enough to know the version is 1. Encryption bit set and no key yet: go to `bindkey`. Otherwise go to `confirm`. |
 | `user` | Manual "Add integration" path. Lists discovered addresses that are not yet configured. Abort with "no devices found" when the list is empty. |
-| `bindkey` | One field, 32 hex characters, case-insensitive. Decrypt the latest advertisement. On a bad MIC, show `decryption_failed` and stay on the step. Store the key in `ConfigEntry.data`. |
+| `bindkey` | One field (masked password input), 64 non-zero hex characters, case-insensitive. Decrypt the latest advertisement. On a bad MIC, show `decryption_failed` and stay on the step. Store the key in `ConfigEntry.data`. |
 | `confirm` | Show the advertised name (or the fallback), address, firmware build, and model id. Create the entry. |
 
 The bind-key field has a `data_description` telling the user where to copy it in the Detect Edge app. The flow does not ask for a name or a poll interval.
@@ -435,8 +435,8 @@ The Thingy:53 firmware can implement this without waiting on the integration. A 
 
 Identity and radio:
 
-- Stable public or static-random identity address. Privacy / RPA off.
-- Two concurrent legacy advertising sets (`CONFIG_BT_EXT_ADV_MAX_ADV_SET=2`): keep the existing slow connectable `ADV_IND` set (`Thingy53`, `0x0059` manufacturer data) so the Detect Edge mobile app can reconnect for recording, redeploy, and OTA DFU, and run a second non-connectable `ADV_NONCONN_IND` set (LE 1M, channels 37/38/39, TX power 0 dBm on the SoC path, FEM off) for Home Assistant packets.
+- Stable public or static-random identity addresses (`CONFIG_BT_ID_MAX=2`). Privacy / RPA off.
+- Two concurrent legacy advertising sets (`CONFIG_BT_EXT_ADV_MAX_ADV_SET=2`) on **distinct deterministic static identity addresses**: keep ID 0 / set 0 as the connectable `ADV_IND` set (`Thingy53`, `0x0059` `0xD0` manufacturer data) for the Detect Edge mobile app, and run ID 1 / set 1 as the non-connectable `ADV_NONCONN_IND` set (`DE-XXXX`, `0x0059` `0xDE`, LE 1M, channels 37/38/39, TX power 0 dBm on the SoC path, FEM off) using a deterministic static-random address derived from ID 0 (LSB bit 0 flipped). Separate identity addresses prevent BlueZ from overwriting `0x0059` manufacturer data between the two sets and prevent Home Assistant's built-in `switchbot` `0x0059` matcher from caching a stale match-history entry on the phone-app advertisement.
 - Flags element always present.
 - Company id (`0x0059` for initial Thingy:53 HACS releases; see D1) and `0xDE` magic as specified.
 - Local name `DE-` plus the last two address bytes on the Home Assistant set, only when the cleartext packet has room.
