@@ -435,8 +435,8 @@ The Thingy:53 firmware can implement this without waiting on the integration. A 
 
 Identity and radio:
 
-- Stable public or static-random identity address. Privacy / RPA off.
-- Two concurrent legacy advertising sets (`CONFIG_BT_EXT_ADV_MAX_ADV_SET=2`): keep the existing slow connectable `ADV_IND` set (`Thingy53`, `0x0059` manufacturer data) so the Detect Edge mobile app can reconnect for recording, redeploy, and OTA DFU, and run a second non-connectable `ADV_NONCONN_IND` set (LE 1M, channels 37/38/39, TX power 0 dBm on the SoC path, FEM off) for Home Assistant packets.
+- Stable public or static-random identity addresses (`CONFIG_BT_ID_MAX=2`). Privacy / RPA off.
+- Two concurrent legacy advertising sets (`CONFIG_BT_EXT_ADV_MAX_ADV_SET=2`) on **distinct deterministic static identity addresses**: keep ID 0 / set 0 as the connectable `ADV_IND` set (`Thingy53`, `0x0059` `0xD0` manufacturer data) for the Detect Edge mobile app, and run ID 1 / set 1 as the non-connectable `ADV_NONCONN_IND` set (`DE-XXXX`, `0x0059` `0xDE`, LE 1M, channels 37/38/39, TX power 0 dBm on the SoC path, FEM off) using a deterministic static-random address derived from ID 0 (LSB bit 0 flipped). Separate identity addresses prevent BlueZ from overwriting `0x0059` manufacturer data between the two sets and prevent Home Assistant's built-in `switchbot` `0x0059` matcher from caching a stale match-history entry on the phone-app advertisement.
 - Flags element always present.
 - Company id (`0x0059` for initial Thingy:53 HACS releases; see D1) and `0xDE` magic as specified.
 - Local name `DE-` plus the last two address bytes on the Home Assistant set, only when the cleartext packet has room.
