@@ -170,10 +170,15 @@ def test_parse_edge_rejections() -> None:
     assert isinstance(err, ParseError) and err.code == ParseErrorCode.INVALID_COMPANY_ID
 
     enc_payload = bytes.fromhex(
-        "DE23010000001E6F66394762FF91161441C7872805F2C2"
+        "DE2301000000CA560BE5E5A31F2A86D3FC18C982F32219"
     )
     err = parse_advertisement(
-        enc_payload, "AA:BB:CC:DD:EE:FF", bind_key=b"\x00" * 8
+        enc_payload, "AA:BB:CC:DD:EE:FF", bind_key=b"\x01" * 16
+    )
+    assert isinstance(err, ParseError) and err.code == ParseErrorCode.INVALID_BIND_KEY
+
+    err = parse_advertisement(
+        enc_payload, "AA:BB:CC:DD:EE:FF", bind_key=b"\x00" * 32
     )
     assert isinstance(err, ParseError) and err.code == ParseErrorCode.INVALID_BIND_KEY
 
@@ -181,7 +186,7 @@ def test_parse_edge_rejections() -> None:
     err = parse_advertisement(
         b"\xDE\x23\x01\x00\x00\x00\xAA\xBB\xCC\xDD",
         "AA:BB:CC:DD:EE:FF",
-        bind_key=b"\x00" * 16,
+        bind_key=b"\x01" * 32,
     )
     assert isinstance(err, ParseError) and err.code == ParseErrorCode.TRUNCATED
 
@@ -199,9 +204,11 @@ def test_parse_edge_rejections() -> None:
 def test_displayed_mac_vs_on_air_bytes_explicit() -> None:
     """Passing raw displayed MAC bytes instead of on-air reversed bytes fails decryption."""
     enc_payload = bytes.fromhex(
-        "DE23010000001E6F66394762FF91161441C7872805F2C2"
+        "DE2301000000CA560BE5E5A31F2A86D3FC18C982F32219"
     )
-    key = bytes.fromhex("00112233445566778899AABBCCDDEEFF")
+    key = bytes.fromhex(
+        "000102030405060708090A0B0C0D0E0F101112131415161718191A1B1C1D1E1F"
+    )
 
     # On-air order succeeds
     ok = parse_advertisement(
@@ -322,7 +329,9 @@ def test_sequence_deduper_evicts_oldest_past_cap() -> None:
 
 def test_label_assembler_encrypted_multi_chunk_from_fixtures() -> None:
     """Reassemble the two encrypted fixture chunks into 'glass_break'."""
-    key = bytes.fromhex("00112233445566778899AABBCCDDEEFF")
+    key = bytes.fromhex(
+        "000102030405060708090A0B0C0D0E0F101112131415161718191A1B1C1D1E1F"
+    )
     by_name = {v["name"]: v for v in VECTORS}
 
     assembler = LabelAssembler()

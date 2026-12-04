@@ -113,7 +113,7 @@ class DetectEdgeCoordinator:
 
     @property
     def bind_key(self) -> bytes | None:
-        """Return the configured 16-byte AES-CCM bind key, or None if unencrypted."""
+        """Return the configured 32-byte AES-256-CCM bind key, or None if unencrypted."""
         raw = self.entry.data.get(CONF_BIND_KEY)
         if not raw:
             return None

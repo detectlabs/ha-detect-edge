@@ -41,7 +41,7 @@ HEADER_LEN: Final = 2  # magic (1) + info (1)
 DETECTION_BODY_LEN: Final = 13  # type through fw_build
 LABEL_BODY_HEADER_LEN: Final = 7  # type + model_id(2) + model_version + class_id + offset + total_len
 COUNTER_LEN: Final = 4
-AES_CCM_KEY_LEN: Final = 16
+AES_CCM_KEY_LEN: Final = 32
 AES_CCM_NONCE_LEN: Final = 13
 AES_CCM_TAG_LEN: Final = 4
 
