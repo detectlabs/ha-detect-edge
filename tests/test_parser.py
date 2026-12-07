@@ -302,6 +302,11 @@ def test_sequence_deduper_rules() -> None:
     )
     assert restored.should_fire(make_pkt(sequence=15, age_s=0))
 
+    # Clearing dedupe allows post-reboot sequences (e.g., seq=10) to fire again
+    assert restored.clear() is True
+    assert restored.clear() is False
+    assert restored.should_fire(make_pkt(sequence=10, age_s=0))
+
 
 def test_sequence_deduper_evicts_oldest_past_cap() -> None:
     """Dedupe set is capped at maxlen (64) and evicts FIFO."""

@@ -513,6 +513,17 @@ class SequenceDeduper:
         self._record(key)
         return True
 
+    def clear(self) -> bool:
+        """Clear recorded recent sequences (e.g., on device reboot or model change).
+
+        Returns True if any sequences were cleared.
+        """
+        if not self._order:
+            return False
+        self._order.clear()
+        self._seen.clear()
+        return True
+
     def to_list(self) -> list[list[int]]:
         """Serialize recent (sequence, class_id) pairs for HA storage."""
         return [[seq, cid] for seq, cid in self._order]
