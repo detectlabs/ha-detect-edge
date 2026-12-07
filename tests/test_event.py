@@ -256,3 +256,54 @@ async def test_encrypted_replay_cleartext_drop_and_redacted_diagnostics(
     assert diag["device"]["last_counter"] == 2
 
     assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_boot_heartbeat_and_model_change_reset_sequence_dedupe(
+    hass: HomeAssistant,
+) -> None:
+    """Pre-detection boot heartbeat and model changes clear dedupe so seq=1 fires again."""
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        title="Workshop",
+        unique_id=TEST_ADDRESS,
+        data={CONF_ADDRESS: TEST_ADDRESS},
+    )
+    inject = await _setup_with_bt_capture(hass, entry)
+
+    # Initial detection seq=1 fires once
+    inject(make_service_info(make_detection_payload(sequence=1, confidence=95)))
+    await hass.async_block_till_done()
+    assert entry.runtime_data.detection_count == 1
+
+    # Duplicate seq=1 before reboot is dropped
+    inject(make_service_info(make_detection_payload(sequence=1, confidence=95)))
+    await hass.async_block_till_done()
+    assert entry.runtime_data.detection_count == 1
+
+    # Pre-detection boot heartbeat (class_id=0xFF, sequence=0) clears dedupe without firing
+    inject(
+        make_service_info(
+            make_heartbeat_payload(
+                class_id=0xFF, confidence=0xFF, sequence=0, age_s=0, battery_pct=84
+            )
+        )
+    )
+    await hass.async_block_till_done()
+    assert entry.runtime_data.detection_count == 1
+    assert entry.runtime_data.battery_pct == 84
+
+    # Post-reboot detection seq=1 now fires cleanly
+    inject(make_service_info(make_detection_payload(sequence=1, confidence=96)))
+    await hass.async_block_till_done()
+    assert entry.runtime_data.detection_count == 2
+
+    # Hot model change (model_version 3 -> 4) also clears dedupe so seq=1 fires cleanly
+    inject(
+        make_service_info(
+            make_detection_payload(model_id=7, model_version=4, sequence=1, confidence=97)
+        )
+    )
+    await hass.async_block_till_done()
+    assert entry.runtime_data.detection_count == 3
+
+    assert await hass.config_entries.async_unload(entry.entry_id)

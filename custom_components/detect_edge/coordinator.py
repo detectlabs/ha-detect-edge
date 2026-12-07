@@ -35,6 +35,7 @@ from .const import (
 from .parser import (
     LabelAssembler,
     LabelChunkPacket,
+    PacketType,
     ParseError,
     ParseErrorCode,
     SequenceDeduper,
@@ -319,6 +320,7 @@ class DetectEdgeCoordinator:
             old_model = self._live_model
             self._live_model = new_model
             self._live_seen_classes.clear()
+            self._deduper.clear()
             async_create_model_changed_issue(
                 self.hass,
                 address=self.address,
@@ -452,6 +454,17 @@ class DetectEdgeCoordinator:
             self.fw_build = result.fw_build
             self._update_device_sw_version(result.fw_build)
         if self._check_model_change(result.model_id, result.model_version):
+            state_dirty = True
+
+        # A pre-detection heartbeat (class_id=None, sequence=0) is only sent after
+        # device boot or hot config/model reload; clear recent sequences so events
+        # from a restarted device are never dropped as duplicates.
+        if (
+            result.packet_type == PacketType.HEARTBEAT
+            and result.class_id is None
+            and result.sequence == 0
+            and self._deduper.clear()
+        ):
             state_dirty = True
 
         self._last_packet_summary = {
