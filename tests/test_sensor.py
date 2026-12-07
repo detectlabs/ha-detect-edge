@@ -99,9 +99,10 @@ async def test_sensors_device_registry_and_restart_persistence(
         callbacks[0](
             make_service_info(
                 make_heartbeat_payload(
-                    class_id=0xFF,
-                    confidence=0xFF,
-                    sequence=0,
+                    class_id=1,
+                    confidence=88,
+                    sequence=42,
+                    age_s=30,
                     battery_pct=0xFF,
                     fw_build=0,
                 )
