@@ -245,7 +245,12 @@ class DetectEdgeConfigFlow(ConfigFlow, domain=DOMAIN):
                 )
                 if last_info is not None:
                     matched = extract_detect_mfg_entry(last_info)
-                    if matched is not None:
+                    if (
+                        matched is not None
+                        and len(matched[1]) >= HEADER_LEN
+                        and matched[1][0] == PROTOCOL_MAGIC
+                        and bool(matched[1][1] & INFO_ENCRYPTED_BIT)
+                    ):
                         company_id, payload = matched
 
                 parsed = parse_advertisement(

@@ -5,6 +5,7 @@ from __future__ import annotations
 import ast
 import json
 from pathlib import Path
+import struct
 from typing import Any
 
 import pytest
@@ -436,3 +437,32 @@ def test_slugify_label_rules() -> None:
     collided = slugify_label(long_base, 12, {1: long_base})
     assert len(collided) == MAX_LABEL_LEN
     assert collided.endswith("_12")
+
+
+def test_brand_assets_present_and_valid() -> None:
+    """Verify HA 2026.3+ local brand icons and logos exist with valid PNG dimensions."""
+    brand_dir = Path(__file__).resolve().parent.parent / "custom_components" / "detect_edge" / "brand"
+    png_sig = b"\x89PNG\r\n\x1a\n"
+
+    for name, expected_size in [
+        ("icon.png", (256, 256)),
+        ("icon@2x.png", (512, 512)),
+        ("dark_icon.png", (256, 256)),
+        ("dark_icon@2x.png", (512, 512)),
+    ]:
+        data = (brand_dir / name).read_bytes()
+        assert data.startswith(png_sig), f"{name} is not a valid PNG"
+        width, height = struct.unpack(">II", data[16:24])
+        assert (width, height) == expected_size, f"{name}: got {width}x{height}"
+
+    for name, min_short, max_short in [
+        ("logo.png", 128, 256),
+        ("logo@2x.png", 256, 512),
+        ("dark_logo.png", 128, 256),
+        ("dark_logo@2x.png", 256, 512),
+    ]:
+        data = (brand_dir / name).read_bytes()
+        assert data.startswith(png_sig), f"{name} is not a valid PNG"
+        width, height = struct.unpack(">II", data[16:24])
+        assert width > height, f"{name} should be landscape, got {width}x{height}"
+        assert min_short <= height <= max_short, f"{name}: height {height} out of range"
