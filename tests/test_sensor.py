@@ -120,8 +120,13 @@ async def test_sensors_device_registry_and_restart_persistence(
         assert await hass.config_entries.async_setup(entry.entry_id)
         await hass.async_block_till_done()
 
-        # Restored detection_count is still 1; heartbeat of seq 42 does NOT double-fire
+        # Restored state survives restart immediately before the next heartbeat arrives;
+        # heartbeat of seq 42 does NOT double-fire.
         assert entry.runtime_data.detection_count == 1
+        assert entry.runtime_data.last_detection_slug == "class_1"
+        assert entry.runtime_data.last_detection_attrs["sequence"] == 42
+        assert entry.runtime_data.battery_pct == 84
+        assert entry.runtime_data.fw_build == 260
         callbacks[0](
             make_service_info(
                 make_heartbeat_payload(

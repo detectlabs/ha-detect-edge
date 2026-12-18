@@ -240,6 +240,22 @@ class DetectEdgeCoordinator:
             self._live_model = (int(raw_live[0]), int(raw_live[1]))
             self.model_id, self.model_version = self._live_model
 
+        raw_battery = data.get("battery_pct")
+        if isinstance(raw_battery, int) and not isinstance(raw_battery, bool):
+            self.battery_pct = raw_battery
+
+        raw_fw_build = data.get("fw_build")
+        if isinstance(raw_fw_build, int) and not isinstance(raw_fw_build, bool):
+            self.fw_build = raw_fw_build
+
+        raw_last_slug = data.get("last_detection_slug")
+        if isinstance(raw_last_slug, str) and raw_last_slug:
+            self.last_detection_slug = raw_last_slug
+
+        raw_last_attrs = data.get("last_detection_attrs")
+        if isinstance(raw_last_attrs, dict):
+            self.last_detection_attrs = dict(raw_last_attrs)
+
     def _serialize_state(self) -> dict[str, Any]:
         return {
             "recent_sequences": self._deduper.to_list(),
@@ -247,14 +263,22 @@ class DetectEdgeCoordinator:
             "detection_count": self.detection_count,
             "labels": self._labels,
             "live_model": list(self._live_model) if self._live_model is not None else None,
+            "battery_pct": self.battery_pct,
+            "fw_build": self.fw_build,
+            "last_detection_slug": self.last_detection_slug,
+            "last_detection_attrs": self.last_detection_attrs,
         }
 
     async def async_save_state(self) -> None:
         """Persist dedupe set, counter, detection count, and label tables."""
         await self._store.async_save(self._serialize_state())
 
-    def _schedule_save(self) -> None:
-        self.hass.async_create_task(self.async_save_state())
+    def _schedule_save(self, *, immediate: bool = False) -> None:
+        """Debounce storage writes so 30-packet encrypted bursts do not thrash flash."""
+        self._store.async_delay_save(
+            self._serialize_state,
+            delay=1.0 if immediate else 5.0,
+        )
 
     def _model_key(self, model_id: int, model_version: int) -> str:
         return f"{model_id}:{model_version}"
@@ -303,6 +327,17 @@ class DetectEdgeCoordinator:
         slugs = list(self._live_slug_map().values())
         return slugs if slugs else ["detection"]
 
+    def _current_device_name(self) -> str:
+        """Return the user's current device name in Home Assistant, falling back to title."""
+        dev_reg = dr.async_get(self.hass)
+        device = dev_reg.async_get_device(identifiers={(DOMAIN, self.address)})
+        if device is not None:
+            if device.name_by_user:
+                return device.name_by_user
+            if device.name:
+                return device.name
+        return self.device_name
+
     def _check_model_change(self, model_id: int, model_version: int) -> bool:
         """Track live (model_id, model_version) and create a repair on change."""
         if model_id == 0 and model_version == 0:
@@ -324,7 +359,7 @@ class DetectEdgeCoordinator:
             async_create_model_changed_issue(
                 self.hass,
                 address=self.address,
-                device_name=self.device_name,
+                device_name=self._current_device_name(),
                 old_model=old_model,
                 new_model=new_model,
             )
@@ -448,10 +483,13 @@ class DetectEdgeCoordinator:
             return
 
         # DetectionPacket (0x01 detection or 0x02 heartbeat)
-        if result.battery_pct is not None:
+        if result.battery_pct is not None and result.battery_pct != self.battery_pct:
             self.battery_pct = result.battery_pct
+            state_dirty = True
         if result.fw_build > 0:
-            self.fw_build = result.fw_build
+            if result.fw_build != self.fw_build:
+                self.fw_build = result.fw_build
+                state_dirty = True
             self._update_device_sw_version(result.fw_build)
         if self._check_model_change(result.model_id, result.model_version):
             state_dirty = True
@@ -508,7 +546,7 @@ class DetectEdgeCoordinator:
             state_dirty = True
 
         if state_dirty:
-            self._schedule_save()
+            self._schedule_save(immediate=fired_event is not None)
 
         self._notify_state_listeners()
         if fired_event is not None:

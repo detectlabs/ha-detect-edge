@@ -10,6 +10,7 @@ from unittest.mock import patch
 from homeassistant.components.bluetooth import BluetoothChange, BluetoothServiceInfoBleak
 from homeassistant.const import STATE_UNAVAILABLE
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.util import dt as dt_util
 import pytest
@@ -165,6 +166,12 @@ async def test_model_change_creates_repair_and_swaps_label_map(
     assert issue_reg.async_get_issue(DOMAIN, model_change_issue_id(TEST_ADDRESS)) is None
     assert "impact" in hass.states.get("event.workshop_detection").attributes["event_types"]  # type: ignore[union-attr]
 
+    # Rename device in UI; repair should reference the user-assigned name
+    dev_reg = dr.async_get(hass)
+    device = dev_reg.async_get_device(identifiers={(DOMAIN, TEST_ADDRESS)})
+    assert device is not None
+    dev_reg.async_update_device(device.id, name_by_user="Garage Door")
+
     # New model version deployed (7, 4) with label 'vibration'
     inject(make_service_info(make_label_payload(model_id=7, model_version=4, class_id=1, chunk=b"vibration")))
     inject(make_service_info(make_detection_payload(model_id=7, model_version=4, class_id=1, sequence=2)))
@@ -173,6 +180,8 @@ async def test_model_change_creates_repair_and_swaps_label_map(
     issue = issue_reg.async_get_issue(DOMAIN, model_change_issue_id(TEST_ADDRESS))
     assert issue is not None
     assert issue.translation_key == "model_changed"
+    assert issue.translation_placeholders is not None
+    assert issue.translation_placeholders["device_name"] == "Garage Door"
 
     # Old event type stopped being advertised; new event type active
     ev_types = hass.states.get("event.workshop_detection").attributes["event_types"]  # type: ignore[union-attr]

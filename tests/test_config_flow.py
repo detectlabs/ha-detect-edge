@@ -160,6 +160,41 @@ async def test_bluetooth_discovery_encrypted_bindkey_flow(
     assert len(hass.config_entries.async_entries(DOMAIN)) == 1
 
 
+async def test_bindkey_step_ignores_stale_cleartext_cached_ad(
+    hass: HomeAssistant,
+) -> None:
+    """Bindkey validation falls back to discovered encrypted ad if cached ad is cleartext."""
+    enc_info = make_service_info(
+        make_detection_payload(bind_key=TEST_BIND_KEY, counter=1),
+        name="",
+        connectable=False,
+    )
+    stale_clear_info = make_service_info(
+        make_detection_payload(sequence=1),
+        name="DE-EEFF",
+        connectable=False,
+    )
+
+    with (
+        patch(
+            "custom_components.detect_edge.config_flow.bluetooth.async_last_service_info",
+            return_value=stale_clear_info,
+        ),
+        patch("custom_components.detect_edge.async_setup_entry", return_value=True),
+    ):
+        init = await hass.config_entries.flow.async_init(
+            DOMAIN, context={"source": SOURCE_BLUETOOTH}, data=enc_info
+        )
+        assert init["type"] is FlowResultType.FORM
+        assert init["step_id"] == "bindkey"
+
+        ok = await hass.config_entries.flow.async_configure(
+            init["flow_id"], user_input={CONF_BIND_KEY: TEST_BIND_KEY_HEX}
+        )
+        assert ok["type"] is FlowResultType.FORM
+        assert ok["step_id"] == "confirm"
+
+
 async def test_user_flow_no_devices_and_manual_select(hass: HomeAssistant) -> None:
     """Manual Add Integration aborts when empty and lists unconfigured devices when present."""
     with patch(
