@@ -57,3 +57,24 @@ async def async_unload_entry(
     if unload_ok:
         await entry.runtime_data.async_stop()
     return unload_ok
+
+
+async def async_remove_entry(
+    hass: HomeAssistant, entry: DetectEdgeConfigEntry
+) -> None:
+    """Clean up persisted coordinator storage and repairs when a device is removed."""
+    from homeassistant.helpers.storage import Store
+
+    from .const import CONF_ADDRESS, STORAGE_VERSION
+    from .coordinator import coordinator_storage_key
+    from .repairs import async_delete_model_changed_issue
+
+    address = entry.data.get(CONF_ADDRESS)
+    if not address:
+        return
+    addr_str = str(address).upper()
+    store: Store[dict[str, object]] = Store(
+        hass, STORAGE_VERSION, coordinator_storage_key(addr_str)
+    )
+    await store.async_remove()
+    async_delete_model_changed_issue(hass, addr_str)
