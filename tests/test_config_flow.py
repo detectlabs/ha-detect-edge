@@ -306,6 +306,10 @@ async def test_user_flow_no_devices_and_manual_select(hass: HomeAssistant) -> No
             "custom_components.detect_edge.config_flow.bluetooth.async_discovered_service_info",
             return_value=[info],
         ),
+        patch(
+            "custom_components.detect_edge.config_flow.bluetooth.async_last_service_info",
+            return_value=info,
+        ),
         patch("custom_components.detect_edge.async_setup_entry", return_value=True),
     ):
         step = await hass.config_entries.flow.async_init(

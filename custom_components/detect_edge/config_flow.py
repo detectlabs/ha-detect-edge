@@ -169,9 +169,12 @@ class DetectEdgeConfigFlow(ConfigFlow, domain=DOMAIN):
 
     def _refresh_discovery(self, fallback: _DiscoveredDevice) -> _DiscoveredDevice:
         """Re-inspect the latest cached BLE ad so encryption toggles take effect live."""
-        last_info = bluetooth.async_last_service_info(
-            self.hass, fallback.address, connectable=False
-        )
+        try:
+            last_info = bluetooth.async_last_service_info(
+                self.hass, fallback.address, connectable=False
+            )
+        except RuntimeError:
+            return fallback
         if last_info is not None:
             live = _inspect_discovery(last_info)
             if live is not None:
