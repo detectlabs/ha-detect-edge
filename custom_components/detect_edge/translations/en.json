@@ -8,6 +8,10 @@
           "address": "Device"
         }
       },
+      "bluetooth_confirm": {
+        "title": "Set up Detect Edge device",
+        "description": "Do you want to set up **{name}** (`{address}`)?"
+      },
       "bindkey": {
         "title": "Enter encryption bind key",
         "description": "Enter the 64-character hexadecimal bind key for {name} ({address}).",

@@ -167,6 +167,17 @@ class DetectEdgeConfigFlow(ConfigFlow, domain=DOMAIN):
         del config_entry
         return DetectEdgeOptionsFlow()
 
+    def _refresh_discovery(self, fallback: _DiscoveredDevice) -> _DiscoveredDevice:
+        """Re-inspect the latest cached BLE ad so encryption toggles take effect live."""
+        last_info = bluetooth.async_last_service_info(
+            self.hass, fallback.address, connectable=False
+        )
+        if last_info is not None:
+            live = _inspect_discovery(last_info)
+            if live is not None:
+                return live
+        return fallback
+
     async def async_step_bluetooth(
         self, discovery_info: BluetoothServiceInfoBleak
     ) -> ConfigFlowResult:
@@ -180,10 +191,32 @@ class DetectEdgeConfigFlow(ConfigFlow, domain=DOMAIN):
 
         self._discovery = discovered
         self.context["title_placeholders"] = {"name": discovered.name}
+        return await self.async_step_bluetooth_confirm()
 
-        if discovered.encrypted:
-            return await self.async_step_bindkey()
-        return await self.async_step_confirm()
+    async def async_step_bluetooth_confirm(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Confirm Bluetooth discovery and re-check live encryption mode on submit."""
+        assert self._discovery is not None
+        self._discovery = self._refresh_discovery(self._discovery)
+        self.context["title_placeholders"] = {"name": self._discovery.name}
+
+        if user_input is not None:
+            if self._discovery.encrypted:
+                return await self.async_step_bindkey()
+            return self.async_create_entry(
+                title=self._discovery.name,
+                data={CONF_ADDRESS: self._discovery.address},
+            )
+
+        self._set_confirm_only()
+        return self.async_show_form(
+            step_id="bluetooth_confirm",
+            description_placeholders={
+                "name": self._discovery.name,
+                "address": self._discovery.address,
+            },
+        )
 
     async def async_step_user(
         self, user_input: dict[str, Any] | None = None
@@ -191,7 +224,7 @@ class DetectEdgeConfigFlow(ConfigFlow, domain=DOMAIN):
         """Handle manual setup via 'Add integration'."""
         if user_input is not None:
             address = str(user_input[CONF_ADDRESS]).upper()
-            discovered = self._discovered_devices[address]
+            discovered = self._refresh_discovery(self._discovered_devices[address])
             await self.async_set_unique_id(address, raise_on_progress=False)
             self._abort_if_unique_id_configured()
             self._discovery = discovered
