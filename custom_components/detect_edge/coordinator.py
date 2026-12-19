@@ -51,6 +51,12 @@ if TYPE_CHECKING:
 _LOGGER = logging.getLogger(__name__)
 
 
+def coordinator_storage_key(address: str) -> str:
+    """Return the Home Assistant Store key for a Detect Edge Bluetooth address."""
+    address_slug = address.replace(":", "").replace("-", "").lower()
+    return f"{DOMAIN}.{address_slug}"
+
+
 def fallback_device_name(address: str) -> str:
     """Return 'Detect Edge XXXX' using the last two bytes of the Bluetooth address."""
     cleaned = address.replace(":", "").replace("-", "").upper()
@@ -77,9 +83,8 @@ class DetectEdgeCoordinator:
         self.address: str = str(entry.data[CONF_ADDRESS]).upper()
         self.device_name: str = entry.title or fallback_device_name(self.address)
 
-        address_slug = self.address.replace(":", "").replace("-", "").lower()
         self._store: Store[dict[str, Any]] = Store(
-            hass, STORAGE_VERSION, f"{DOMAIN}.{address_slug}"
+            hass, STORAGE_VERSION, coordinator_storage_key(self.address)
         )
 
         self._deduper = SequenceDeduper()
@@ -327,10 +332,18 @@ class DetectEdgeCoordinator:
         slugs = list(self._live_slug_map().values())
         return slugs if slugs else ["detection"]
 
+    def _get_device_entry(self) -> dr.DeviceEntry | None:
+        """Look up this entry's device without deprecated DeviceRegistry APIs."""
+        dev_reg = dr.async_get(self.hass)
+        identifier = (DOMAIN, self.address)
+        for device in dr.async_entries_for_config_entry(dev_reg, self.entry.entry_id):
+            if identifier in device.identifiers:
+                return device
+        return None
+
     def _current_device_name(self) -> str:
         """Return the user's current device name in Home Assistant, falling back to title."""
-        dev_reg = dr.async_get(self.hass)
-        device = dev_reg.async_get_device(identifiers={(DOMAIN, self.address)})
+        device = self._get_device_entry()
         if device is not None:
             if device.name_by_user:
                 return device.name_by_user
@@ -370,10 +383,11 @@ class DetectEdgeCoordinator:
     def _update_device_sw_version(self, fw_build: int) -> None:
         if fw_build <= 0:
             return
-        dev_reg = dr.async_get(self.hass)
-        device = dev_reg.async_get_device(identifiers={(DOMAIN, self.address)})
+        device = self._get_device_entry()
         if device is not None and device.sw_version != str(fw_build):
-            dev_reg.async_update_device(device.id, sw_version=str(fw_build))
+            dr.async_get(self.hass).async_update_device(
+                device.id, sw_version=str(fw_build)
+            )
 
     def _touch_availability(self) -> None:
         self.last_seen = dt_util.utcnow()

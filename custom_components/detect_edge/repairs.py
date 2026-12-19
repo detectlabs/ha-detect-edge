@@ -37,3 +37,8 @@ def async_create_model_changed_issue(
             "new_model": f"{new_model[0]} (v{new_model[1]})",
         },
     )
+
+
+def async_delete_model_changed_issue(hass: HomeAssistant, address: str) -> None:
+    """Remove any persisted model-changed repair issue for a removed device."""
+    ir.async_delete_issue(hass, DOMAIN, model_change_issue_id(address))
