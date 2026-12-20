@@ -21,6 +21,8 @@ jobs:
         uses: home-assistant/actions/hassfest@master
 
   hacs:
+    # hacs/action refuses to validate private repositories; runs automatically once public.
+    if: ${{ !github.event.repository.private }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
