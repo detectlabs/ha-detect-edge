@@ -1,6 +1,7 @@
 # Detect Edge for Home Assistant
 
 [![Home Assistant](https://img.shields.io/badge/Home%20Assistant-2025.1%2B-blue.svg)](https://www.home-assistant.io/)
+[![Open your Home Assistant instance and open a repository inside the Home Assistant Community Store.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=detectlabs&repository=ha-detect-edge&category=integration)
 
 Local-push Bluetooth Low Energy (BLE) custom integration (`detect_edge`) for [Detect Edge](https://detectlabs.io) on-device machine learning models running on Nordic Thingy:53 sensors.
 
@@ -38,14 +39,15 @@ Detections, heartbeats, battery percentage, and class labels are broadcast direc
 
 1. Train and deploy a model to your Thingy:53 using the **Detect Edge** iOS or Android app.
 2. *(Optional — recommended)* Enable encryption in the Detect Edge mobile app:
-   - Open your device's **Settings → Home Assistant Settings**.
-   - Enable **Encrypt broadcasts (AES-256-CCM)**, tap **Save to Device**, and copy or share the **64-character hex bind key**.
+   - Open the **Home Assistant** card on the **Home** screen (or **Device Settings → Home Assistant Settings**).
+   - Enable **Encrypt broadcasts**, tap **Save to Device**, and copy or share the **64-character hex bind key**.
 3. In Home Assistant, go to **Settings → Devices & Services**.
-4. Your Thingy:53 (`DE-XXXX`) will appear as a discovered **Detect Edge** device. Click **Configure**:
-   - **Unencrypted:** Confirm the device details to add it.
-   - **Encrypted:** Paste the 64-character hex bind key from the Detect Edge mobile app when prompted. Home Assistant verifies the key against the latest advertisement before creating the device.
+4. Your Thingy:53 (`DE-XXXX`) will appear as a discovered **Detect Edge** device. Click **Add**:
+   - **Unencrypted:** Click **Submit** to confirm and add the device.
+   - **Encrypted:** Confirm the device, then paste the 64-character hex bind key from the Detect Edge mobile app when prompted. Home Assistant verifies the key against the latest live advertisement before creating the device.
+5. **Already added as unencrypted?** Tap **Save to Device** in the mobile app first, then in Home Assistant go to **Settings → Devices & Services → Detect Edge → Configure** and paste the 64-character hex key into **Replace bind key**.
 
-> **Tip:** You can also add a discovered sensor manually via **Settings → Devices & Services → Add Integration → Detect Edge**.
+> **Tip:** You can also add a discovered sensor manually via **Settings → Devices & Services → + Add Integration → Detect Edge**.
 
 ## Entities
 
