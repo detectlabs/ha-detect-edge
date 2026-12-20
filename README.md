@@ -58,7 +58,7 @@ Detections, heartbeats, battery percentage, and class labels are broadcast direc
 | **Detection count** | `sensor` | Monotonic total of fired detections heard by Home Assistant (restored across restarts). |
 | **Battery** | `sensor` | Thingy:53 battery percentage (`%`). |
 | **Signal strength** | `sensor` | Last advertisement RSSI (`dBm`, diagnostic). |
-| **Firmware** | `sensor` | Firmware build number (`major * 10000 + minor * 100 + patch`, diagnostic). |
+| **Firmware version** | `sensor` | Decoded firmware version (e.g. `0.0.25`, diagnostic). |
 | **Model version** | `sensor` | Deployed model version with `model_id` attribute (diagnostic). |
 
 Devices stay available as long as any detection burst or 60-second heartbeat has been received within the last **15 minutes**.

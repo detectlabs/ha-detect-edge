@@ -26,6 +26,7 @@ from custom_components.detect_edge.parser import (
     UnknownPacket,
     build_nonce,
     extract_manufacturer_payload,
+    format_fw_version,
     mac_str_to_on_air_bytes,
     parse_advertisement,
     slugify_label,
@@ -466,3 +467,14 @@ def test_brand_assets_present_and_valid() -> None:
         width, height = struct.unpack(">II", data[16:24])
         assert width > height, f"{name} should be landscape, got {width}x{height}"
         assert min_short <= height <= max_short, f"{name}: height {height} out of range"
+
+
+def test_format_fw_version() -> None:
+    """Verify packed uint16 firmware build decodes to major.minor.patch semver."""
+    assert format_fw_version(0) is None
+    assert format_fw_version(-1) is None
+    assert format_fw_version(25) == "0.0.25"
+    assert format_fw_version(260) == "0.2.60"
+    assert format_fw_version(10000) == "1.0.0"
+    assert format_fw_version(10203) == "1.2.3"
+    assert format_fw_version(65535) == "6.55.35"

@@ -40,6 +40,7 @@ from .parser import (
     DetectionPacket,
     LabelChunkPacket,
     ParseError,
+    format_fw_version,
     parse_advertisement,
 )
 
@@ -340,9 +341,7 @@ class DetectEdgeConfigFlow(ConfigFlow, domain=DOMAIN):
             description_placeholders={
                 "name": self._discovery.name,
                 "address": self._discovery.address,
-                "fw_build": str(self._discovery.fw_build)
-                if self._discovery.fw_build > 0
-                else "Unknown",
+                "fw_build": format_fw_version(self._discovery.fw_build) or "Unknown",
                 "model_id": str(self._discovery.model_id)
                 if self._discovery.model_id > 0
                 else "Unset",

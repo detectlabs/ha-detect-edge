@@ -40,6 +40,7 @@ from .parser import (
     ParseErrorCode,
     SequenceDeduper,
     UnknownPacket,
+    format_fw_version,
     parse_advertisement,
     slugify_label,
 )
@@ -381,12 +382,13 @@ class DetectEdgeCoordinator:
         return False
 
     def _update_device_sw_version(self, fw_build: int) -> None:
-        if fw_build <= 0:
+        fw_version = format_fw_version(fw_build)
+        if fw_version is None:
             return
         device = self._get_device_entry()
-        if device is not None and device.sw_version != str(fw_build):
+        if device is not None and device.sw_version != fw_version:
             dr.async_get(self.hass).async_update_device(
-                device.id, sw_version=str(fw_build)
+                device.id, sw_version=fw_version
             )
 
     def _touch_availability(self) -> None:
@@ -581,6 +583,7 @@ class DetectEdgeCoordinator:
             "last_counter": self.last_counter,
             "encrypted": self.encrypted,
             "fw_build": self.fw_build,
+            "fw_version": format_fw_version(self.fw_build),
             "model_id": self.model_id,
             "model_version": self.model_version,
             "detection_count": self.detection_count,

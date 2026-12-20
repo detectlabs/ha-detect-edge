@@ -145,7 +145,7 @@ async def test_bluetooth_discovery_encrypted_bindkey_flow(
         assert good_key["description_placeholders"] == {
             "name": "Detect Edge EEFF",
             "address": TEST_ADDRESS,
-            "fw_build": "260",
+            "fw_build": "0.2.60",
             "model_id": "7",
         }
 

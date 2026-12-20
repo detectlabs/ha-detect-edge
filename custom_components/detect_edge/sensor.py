@@ -19,6 +19,7 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from .coordinator import DetectEdgeCoordinator
 from .entity import DetectEdgeEntity
+from .parser import format_fw_version
 
 if TYPE_CHECKING:
     from . import DetectEdgeConfigEntry
@@ -109,7 +110,7 @@ class DetectEdgeRssiSensor(DetectEdgeEntity, SensorEntity):
 
 
 class DetectEdgeFirmwareSensor(DetectEdgeEntity, SensorEntity):
-    """Monotonic firmware build number (diagnostic)."""
+    """Decoded firmware version (diagnostic)."""
 
     _attr_translation_key = "firmware"
     _attr_entity_category = EntityCategory.DIAGNOSTIC
@@ -118,8 +119,8 @@ class DetectEdgeFirmwareSensor(DetectEdgeEntity, SensorEntity):
         super().__init__(coordinator, "firmware")
 
     @property
-    def native_value(self) -> int | None:
-        return self.coordinator.fw_build if self.coordinator.fw_build > 0 else None
+    def native_value(self) -> str | None:
+        return format_fw_version(self.coordinator.fw_build)
 
 
 class DetectEdgeModelVersionSensor(DetectEdgeEntity, SensorEntity):
