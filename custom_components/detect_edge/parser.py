@@ -620,3 +620,13 @@ class LabelAssembler:
 
         self._completed[key] = text
         return text
+
+
+def format_fw_version(fw_build: int) -> str | None:
+    """Decode packed uint16 firmware build (major*10000 + minor*100 + patch) to semver."""
+    if fw_build <= 0:
+        return None
+    major = fw_build // 10000
+    minor = (fw_build // 100) % 100
+    patch = fw_build % 100
+    return f"{major}.{minor}.{patch}"

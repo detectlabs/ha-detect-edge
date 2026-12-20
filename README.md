@@ -3,7 +3,7 @@
 [![Home Assistant](https://img.shields.io/badge/Home%20Assistant-2025.1%2B-blue.svg)](https://www.home-assistant.io/)
 [![Open your Home Assistant instance and open a repository inside the Home Assistant Community Store.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=detectlabs&repository=ha-detect-edge&category=integration)
 
-Local-push Bluetooth Low Energy (BLE) custom integration (`detect_edge`) for [Detect Edge](https://detectlabs.io) on-device machine learning models running on Nordic Thingy:53 sensors.
+Local-push Bluetooth Low Energy (BLE) custom integration (`detect_edge`) for [Detect Edge](https://detectlabs.com) on-device machine learning models running on Nordic Thingy:53 sensors.
 
 Detections, heartbeats, battery percentage, and class labels are broadcast directly from your Thingy:53 over passive BLE advertisements—no cloud account, Wi-Fi, or MQTT broker required. Works with both local Home Assistant Bluetooth adapters (such as Home Assistant Yellow) and [ESPHome Bluetooth Proxies](https://esphome.io/components/bluetooth_proxy.html).
 
@@ -58,7 +58,7 @@ Detections, heartbeats, battery percentage, and class labels are broadcast direc
 | **Detection count** | `sensor` | Monotonic total of fired detections heard by Home Assistant (restored across restarts). |
 | **Battery** | `sensor` | Thingy:53 battery percentage (`%`). |
 | **Signal strength** | `sensor` | Last advertisement RSSI (`dBm`, diagnostic). |
-| **Firmware** | `sensor` | Firmware build number (`major * 10000 + minor * 100 + patch`, diagnostic). |
+| **Firmware version** | `sensor` | Decoded firmware version (e.g. `0.0.25`, diagnostic). |
 | **Model version** | `sensor` | Deployed model version with `model_id` attribute (diagnostic). |
 
 Devices stay available as long as any detection burst or 60-second heartbeat has been received within the last **15 minutes**.

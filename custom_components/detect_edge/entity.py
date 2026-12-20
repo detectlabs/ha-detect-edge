@@ -9,6 +9,7 @@ from homeassistant.helpers.entity import Entity
 
 from .const import DOMAIN
 from .coordinator import DetectEdgeCoordinator
+from .parser import format_fw_version
 
 
 class DetectEdgeEntity(Entity):
@@ -35,9 +36,7 @@ class DetectEdgeEntity(Entity):
             manufacturer="Detect Labs",
             model="Thingy:53",
             name=self.coordinator.device_name,
-            sw_version=str(self.coordinator.fw_build)
-            if self.coordinator.fw_build > 0
-            else None,
+            sw_version=format_fw_version(self.coordinator.fw_build),
         )
 
     async def async_added_to_hass(self) -> None:

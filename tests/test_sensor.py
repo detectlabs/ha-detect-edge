@@ -83,7 +83,7 @@ async def test_sensors_device_registry_and_restart_persistence(
         assert hass.states.get("sensor.workshop_detection_count").state == "1"  # type: ignore[union-attr]
         assert hass.states.get("sensor.workshop_battery").state == "84"  # type: ignore[union-attr]
         assert hass.states.get("sensor.workshop_signal_strength").state == "-58"  # type: ignore[union-attr]
-        assert hass.states.get("sensor.workshop_firmware").state == "260"  # type: ignore[union-attr]
+        assert hass.states.get("sensor.workshop_firmware_version").state == "0.2.60"  # type: ignore[union-attr]
         mv_state = hass.states.get("sensor.workshop_model_version")
         assert mv_state is not None
         assert mv_state.state == "3"
@@ -95,9 +95,9 @@ async def test_sensors_device_registry_and_restart_persistence(
         assert device is not None
         assert device.manufacturer == "Detect Labs"
         assert device.model == "Thingy:53"
-        assert device.sw_version == "260"
+        assert device.sw_version == "0.2.60"
 
-        # Battery sentinel 0xFF keeps previous reading (84); fw_build 0 keeps sw_version (260)
+        # Battery sentinel 0xFF keeps previous reading (84); fw_build 0 keeps sw_version (0.2.60)
         callbacks[0](
             make_service_info(
                 make_heartbeat_payload(
@@ -113,8 +113,8 @@ async def test_sensors_device_registry_and_restart_persistence(
         )
         await hass.async_block_till_done()
         assert hass.states.get("sensor.workshop_battery").state == "84"  # type: ignore[union-attr]
-        assert hass.states.get("sensor.workshop_firmware").state == "260"  # type: ignore[union-attr]
-        assert dev_reg.async_get_device(identifiers={(DOMAIN, TEST_ADDRESS)}).sw_version == "260"  # type: ignore[union-attr]
+        assert hass.states.get("sensor.workshop_firmware_version").state == "0.2.60"  # type: ignore[union-attr]
+        assert dev_reg.async_get_device(identifiers={(DOMAIN, TEST_ADDRESS)}).sw_version == "0.2.60"  # type: ignore[union-attr]
 
         # Simulate Home Assistant restart: unload + reload same entry
         assert await hass.config_entries.async_unload(entry.entry_id)
@@ -296,7 +296,7 @@ async def test_coordinator_avoids_deprecated_async_get_device(
             await hass.async_block_till_done()
 
         updated_device = dr.async_entries_for_config_entry(dev_reg, entry.entry_id)[0]
-        assert updated_device.sw_version == "27"
+        assert updated_device.sw_version == "0.0.27"
         issue = ir.async_get(hass).async_get_issue(
             DOMAIN, model_change_issue_id(TEST_ADDRESS)
         )

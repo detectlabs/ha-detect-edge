@@ -24,7 +24,7 @@
       },
       "confirm": {
         "title": "Confirm Detect Edge device",
-        "description": "Add **{name}** (`{address}`)?\n\n- **Firmware build:** {fw_build}\n- **Model ID:** {model_id}"
+        "description": "Add **{name}** (`{address}`)?\n\n- **Firmware version:** {fw_build}\n- **Model ID:** {model_id}"
       }
     },
     "error": {
@@ -83,7 +83,7 @@
         "name": "Signal strength"
       },
       "firmware": {
-        "name": "Firmware"
+        "name": "Firmware version"
       },
       "model_version": {
         "name": "Model version"
