@@ -33,19 +33,21 @@ async def test_bluetooth_discovery_unencrypted_confirm(hass: HomeAssistant) -> N
     """Passive (connectable=False) cleartext discovery prompts confirm and creates one entry."""
     info = make_service_info(make_detection_payload(), connectable=False)
 
-    with patch(
-        "custom_components.detect_edge.async_setup_entry", return_value=True
+    with (
+        patch(
+            "custom_components.detect_edge.config_flow.bluetooth.async_last_service_info",
+            return_value=info,
+        ),
+        patch("custom_components.detect_edge.async_setup_entry", return_value=True),
     ):
         result = await hass.config_entries.flow.async_init(
             DOMAIN, context={"source": SOURCE_BLUETOOTH}, data=info
         )
         assert result["type"] is FlowResultType.FORM
-        assert result["step_id"] == "confirm"
+        assert result["step_id"] == "bluetooth_confirm"
         assert result["description_placeholders"] == {
             "name": "DE-EEFF",
             "address": TEST_ADDRESS,
-            "fw_build": "260",
-            "model_id": "7",
         }
 
         result2 = await hass.config_entries.flow.async_configure(
@@ -97,8 +99,14 @@ async def test_bluetooth_discovery_encrypted_bindkey_flow(
         ),
         patch("custom_components.detect_edge.async_setup_entry", return_value=True),
     ):
-        result = await hass.config_entries.flow.async_init(
+        init = await hass.config_entries.flow.async_init(
             DOMAIN, context={"source": SOURCE_BLUETOOTH}, data=info
+        )
+        assert init["type"] is FlowResultType.FORM
+        assert init["step_id"] == "bluetooth_confirm"
+
+        result = await hass.config_entries.flow.async_configure(
+            init["flow_id"], user_input={}
         )
         assert result["type"] is FlowResultType.FORM
         assert result["step_id"] == "bindkey"
@@ -178,7 +186,7 @@ async def test_bindkey_step_ignores_stale_cleartext_cached_ad(
     with (
         patch(
             "custom_components.detect_edge.config_flow.bluetooth.async_last_service_info",
-            return_value=stale_clear_info,
+            side_effect=[enc_info, enc_info, stale_clear_info],
         ),
         patch("custom_components.detect_edge.async_setup_entry", return_value=True),
     ):
@@ -186,10 +194,95 @@ async def test_bindkey_step_ignores_stale_cleartext_cached_ad(
             DOMAIN, context={"source": SOURCE_BLUETOOTH}, data=enc_info
         )
         assert init["type"] is FlowResultType.FORM
-        assert init["step_id"] == "bindkey"
+        assert init["step_id"] == "bluetooth_confirm"
+
+        bind_step = await hass.config_entries.flow.async_configure(
+            init["flow_id"], user_input={}
+        )
+        assert bind_step["type"] is FlowResultType.FORM
+        assert bind_step["step_id"] == "bindkey"
 
         ok = await hass.config_entries.flow.async_configure(
-            init["flow_id"], user_input={CONF_BIND_KEY: TEST_BIND_KEY_HEX}
+            bind_step["flow_id"], user_input={CONF_BIND_KEY: TEST_BIND_KEY_HEX}
+        )
+        assert ok["type"] is FlowResultType.FORM
+        assert ok["step_id"] == "confirm"
+
+
+async def test_bluetooth_discovery_encrypted_then_switched_to_cleartext(
+    hass: HomeAssistant,
+) -> None:
+    """If a device disables encryption after discovery, confirming adds it without a bind key."""
+    enc_info = make_service_info(
+        make_detection_payload(bind_key=TEST_BIND_KEY, counter=1),
+        name="",
+        connectable=False,
+    )
+    clear_info = make_service_info(
+        make_detection_payload(sequence=2),
+        name="DE-EEFF",
+        connectable=False,
+    )
+
+    with (
+        patch(
+            "custom_components.detect_edge.config_flow.bluetooth.async_last_service_info",
+            side_effect=[enc_info, clear_info],
+        ),
+        patch("custom_components.detect_edge.async_setup_entry", return_value=True),
+    ):
+        init = await hass.config_entries.flow.async_init(
+            DOMAIN, context={"source": SOURCE_BLUETOOTH}, data=enc_info
+        )
+        assert init["type"] is FlowResultType.FORM
+        assert init["step_id"] == "bluetooth_confirm"
+
+        # Device switched to cleartext before user clicked Submit -> no bindkey prompt!
+        created = await hass.config_entries.flow.async_configure(
+            init["flow_id"], user_input={}
+        )
+        assert created["type"] is FlowResultType.CREATE_ENTRY
+        assert created["title"] == "DE-EEFF"
+        assert created["data"] == {CONF_ADDRESS: TEST_ADDRESS}
+
+
+async def test_bluetooth_discovery_cleartext_then_switched_to_encrypted(
+    hass: HomeAssistant,
+) -> None:
+    """If a device enables encryption after discovery, confirming prompts for the bind key."""
+    clear_info = make_service_info(
+        make_detection_payload(sequence=1),
+        name="DE-EEFF",
+        connectable=False,
+    )
+    enc_info = make_service_info(
+        make_detection_payload(bind_key=TEST_BIND_KEY, counter=1),
+        name="",
+        connectable=False,
+    )
+
+    with (
+        patch(
+            "custom_components.detect_edge.config_flow.bluetooth.async_last_service_info",
+            side_effect=[clear_info, enc_info, enc_info],
+        ),
+        patch("custom_components.detect_edge.async_setup_entry", return_value=True),
+    ):
+        init = await hass.config_entries.flow.async_init(
+            DOMAIN, context={"source": SOURCE_BLUETOOTH}, data=clear_info
+        )
+        assert init["type"] is FlowResultType.FORM
+        assert init["step_id"] == "bluetooth_confirm"
+
+        # Device switched to encrypted before user clicked Submit -> routes to bindkey!
+        bind_step = await hass.config_entries.flow.async_configure(
+            init["flow_id"], user_input={}
+        )
+        assert bind_step["type"] is FlowResultType.FORM
+        assert bind_step["step_id"] == "bindkey"
+
+        ok = await hass.config_entries.flow.async_configure(
+            bind_step["flow_id"], user_input={CONF_BIND_KEY: TEST_BIND_KEY_HEX}
         )
         assert ok["type"] is FlowResultType.FORM
         assert ok["step_id"] == "confirm"
@@ -212,6 +305,10 @@ async def test_user_flow_no_devices_and_manual_select(hass: HomeAssistant) -> No
         patch(
             "custom_components.detect_edge.config_flow.bluetooth.async_discovered_service_info",
             return_value=[info],
+        ),
+        patch(
+            "custom_components.detect_edge.config_flow.bluetooth.async_last_service_info",
+            return_value=info,
         ),
         patch("custom_components.detect_edge.async_setup_entry", return_value=True),
     ):
