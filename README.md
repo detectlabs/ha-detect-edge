@@ -22,9 +22,17 @@ Detections, heartbeats, battery percentage, and class labels are broadcast direc
 
 ## Installation
 
-### HACS (Recommended)
+### Home Assistant Marketplace / HACS (Recommended)
 
 [![Open your Home Assistant instance and open a repository inside the Home Assistant Community Store.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=detectlabs&repository=ha-detect-edge&category=integration)
+
+**Home Assistant 2026.11 or newer:**
+
+1. Go to **Settings → Marketplace** in Home Assistant (or click the button above).
+2. Search for **Detect Edge** and install it.
+3. Restart Home Assistant.
+
+**Older Home Assistant versions (before 2026.11):**
 
 1. Open **HACS** in Home Assistant (or click the button above).
 2. Search for **Detect Edge** and select it.
@@ -32,15 +40,12 @@ Detections, heartbeats, battery percentage, and class labels are broadcast direc
 4. Restart Home Assistant.
 
 <details>
-<summary>Fallback: installing as a HACS custom repository</summary>
+<summary>Fallback: adding the repository manually</summary>
 
-If **Detect Edge** does not appear in HACS search yet:
+If **Detect Edge** does not appear in search yet:
 
-1. Open **HACS** in Home Assistant.
-2. Open the three-dot menu (`⋮`) in the top right and select **Custom repositories**.
-3. Add `https://github.com/detectlabs/ha-detect-edge` with category **Integration**.
-4. Search for **Detect Edge** in HACS and click **Download**.
-5. Restart Home Assistant.
+- **Home Assistant 2026.11 or newer:** Go to **Settings → Marketplace → Add from link**, enter `https://github.com/detectlabs/ha-detect-edge`, install **Detect Edge**, and restart Home Assistant.
+- **Older versions (HACS):** Open **HACS**, open the three-dot menu (`⋮`) in the top right, and select **Custom repositories**. Add `https://github.com/detectlabs/ha-detect-edge` with category **Integration**, then search for **Detect Edge**, click **Download**, and restart Home Assistant.
 
 </details>
 
