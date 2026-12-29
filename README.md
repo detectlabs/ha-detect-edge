@@ -9,7 +9,7 @@ Detections, heartbeats, battery percentage, and class labels are broadcast direc
 
 ## Features
 
-- **Automatic Bluetooth discovery:** Thingy:53 sensors running a deployed Detect Edge model (`0.0.25+`) appear automatically under **Settings → Devices & Services**.
+- **Automatic Bluetooth discovery:** Thingy:53 sensors running a deployed Detect Edge model (`0.1.0` or newer) appear automatically under **Settings → Devices & Services**.
 - **ESPHome Bluetooth Proxy support:** Uses passive, non-connectable legacy BLE advertisements (`ADV_NONCONN_IND`) with multi-proxy sequence deduplication so overlapping radios never double-fire automations.
 - **Optional AES-256-CCM encryption:** Protect detection broadcasts against eavesdropping and spoofing with a 64-character hex bind key, strict monotonic replay counter, and fail-closed cleartext rejection.
 - **Over-the-air class labels & model-change repairs:** Learns your deployed model's label names automatically and raises a Home Assistant repair when a new model version is deployed.
@@ -18,13 +18,21 @@ Detections, heartbeats, battery percentage, and class labels are broadcast direc
 ## Requirements
 
 - Home Assistant **2025.1.0** or newer with the **Bluetooth** integration enabled (local adapter and/or ESPHome Bluetooth Proxy).
-- A Nordic **Thingy:53** running Detect Edge firmware **`0.0.25`** or newer with a model deployed from the Detect Edge mobile app.
+- A Nordic **Thingy:53** running Detect Edge firmware **`0.1.0`** or newer with a model deployed from the Detect Edge mobile app.
 
 ## Installation
 
-### HACS (Recommended)
+### Home Assistant Marketplace / HACS (Recommended)
 
 [![Open your Home Assistant instance and open a repository inside the Home Assistant Community Store.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=detectlabs&repository=ha-detect-edge&category=integration)
+
+**Home Assistant 2026.11 or newer:**
+
+1. Go to **Settings → Marketplace** in Home Assistant (or click the button above).
+2. Search for **Detect Edge** and install it.
+3. Restart Home Assistant.
+
+**Older Home Assistant versions (before 2026.11):**
 
 1. Open **HACS** in Home Assistant (or click the button above).
 2. Search for **Detect Edge** and select it.
@@ -32,15 +40,12 @@ Detections, heartbeats, battery percentage, and class labels are broadcast direc
 4. Restart Home Assistant.
 
 <details>
-<summary>Fallback: installing as a HACS custom repository</summary>
+<summary>Fallback: adding the repository manually</summary>
 
-If **Detect Edge** does not appear in HACS search yet:
+If **Detect Edge** does not appear in search yet:
 
-1. Open **HACS** in Home Assistant.
-2. Open the three-dot menu (`⋮`) in the top right and select **Custom repositories**.
-3. Add `https://github.com/detectlabs/ha-detect-edge` with category **Integration**.
-4. Search for **Detect Edge** in HACS and click **Download**.
-5. Restart Home Assistant.
+- **Home Assistant 2026.11 or newer:** Go to **Settings → Marketplace → Add from link**, enter `https://github.com/detectlabs/ha-detect-edge`, install **Detect Edge**, and restart Home Assistant.
+- **Older versions (HACS):** Open **HACS**, open the three-dot menu (`⋮`) in the top right, and select **Custom repositories**. Add `https://github.com/detectlabs/ha-detect-edge` with category **Integration**, then search for **Detect Edge**, click **Download**, and restart Home Assistant.
 
 </details>
 
@@ -72,7 +77,7 @@ If **Detect Edge** does not appear in HACS search yet:
 | **Detection count** | `sensor` | Monotonic total of fired detections heard by Home Assistant (restored across restarts). |
 | **Battery** | `sensor` | Thingy:53 battery percentage (`%`). |
 | **Signal strength** | `sensor` | Last advertisement RSSI (`dBm`, diagnostic). |
-| **Firmware version** | `sensor` | Decoded firmware version (e.g. `0.0.25`, diagnostic). |
+| **Firmware version** | `sensor` | Decoded firmware version (e.g. `0.1.0`, diagnostic). |
 | **Model version** | `sensor` | Deployed model version with `model_id` attribute (diagnostic). |
 
 Devices stay available as long as any detection burst or 60-second heartbeat has been received within the last **15 minutes**.
