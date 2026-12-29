@@ -9,7 +9,7 @@ Detections, heartbeats, battery percentage, and class labels are broadcast direc
 
 ## Features
 
-- **Automatic Bluetooth discovery:** Thingy:53 sensors running a deployed Detect Edge model (`0.0.25+`) appear automatically under **Settings → Devices & Services**.
+- **Automatic Bluetooth discovery:** Thingy:53 sensors running a deployed Detect Edge model (`0.1.0` or newer) appear automatically under **Settings → Devices & Services**.
 - **ESPHome Bluetooth Proxy support:** Uses passive, non-connectable legacy BLE advertisements (`ADV_NONCONN_IND`) with multi-proxy sequence deduplication so overlapping radios never double-fire automations.
 - **Optional AES-256-CCM encryption:** Protect detection broadcasts against eavesdropping and spoofing with a 64-character hex bind key, strict monotonic replay counter, and fail-closed cleartext rejection.
 - **Over-the-air class labels & model-change repairs:** Learns your deployed model's label names automatically and raises a Home Assistant repair when a new model version is deployed.
@@ -18,7 +18,7 @@ Detections, heartbeats, battery percentage, and class labels are broadcast direc
 ## Requirements
 
 - Home Assistant **2025.1.0** or newer with the **Bluetooth** integration enabled (local adapter and/or ESPHome Bluetooth Proxy).
-- A Nordic **Thingy:53** running Detect Edge firmware **`0.0.25`** or newer with a model deployed from the Detect Edge mobile app.
+- A Nordic **Thingy:53** running Detect Edge firmware **`0.1.0`** or newer with a model deployed from the Detect Edge mobile app.
 
 ## Installation
 
@@ -72,7 +72,7 @@ If **Detect Edge** does not appear in HACS search yet:
 | **Detection count** | `sensor` | Monotonic total of fired detections heard by Home Assistant (restored across restarts). |
 | **Battery** | `sensor` | Thingy:53 battery percentage (`%`). |
 | **Signal strength** | `sensor` | Last advertisement RSSI (`dBm`, diagnostic). |
-| **Firmware version** | `sensor` | Decoded firmware version (e.g. `0.0.25`, diagnostic). |
+| **Firmware version** | `sensor` | Decoded firmware version (e.g. `0.1.0`, diagnostic). |
 | **Model version** | `sensor` | Deployed model version with `model_id` attribute (diagnostic). |
 
 Devices stay available as long as any detection burst or 60-second heartbeat has been received within the last **15 minutes**.
